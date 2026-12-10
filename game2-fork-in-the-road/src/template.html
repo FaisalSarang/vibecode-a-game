@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fork in the Road</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#bfe3ff; font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color:#1b1f2a; }
+  canvas#world { display:block; width:100vw; height:100vh; }
+
+  .hud { position:fixed; pointer-events:none; }
+  .card { background:rgba(255,255,255,.92); border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.15); padding:12px 16px; pointer-events:auto; }
+
+  /* parcel + route, top left */
+  #parcelBox { top:16px; left:16px; display:flex; align-items:center; gap:14px; }
+  #parcel { font:800 44px/1 system-ui, sans-serif; background:#c98a4b; color:#fff; border-radius:10px; padding:8px 14px; min-width:96px; text-align:center;
+            box-shadow:inset 0 -5px 0 rgba(0,0,0,.18); }
+  #parcelBox small { display:block; font-size:12px; color:#6c7690; text-transform:uppercase; letter-spacing:.08em; }
+  #queue { display:flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:560px; margin:4px 0 10px; font:700 15px ui-monospace, Consolas, monospace; }
+  #queue .br { color:#6c7690; font-size:18px; }
+  #queue .chip { padding:3px 7px; border-radius:6px; background:#eef1f6; color:#4a5468; transition:transform .2s, background .2s; }
+  #queue .chip.done { background:#d7f0e1; color:#0b8a4a; }
+  #queue .chip.root { background:#0b6e3b; color:#fff; }
+  #queue .chip.cur { background:#c98a4b; color:#fff; transform:scale(1.18); box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  #route { margin-top:4px; font:600 16px ui-monospace, Consolas, monospace; max-width:420px; }
+  #route .l { color:#2b59c3; } #route .r { color:#c0392b; } #route .new { color:#0b8a4a; }
+
+  /* message, top centre */
+  #message { top:150px; left:50%; transform:translateX(-50%); font:700 20px system-ui, sans-serif; padding:10px 20px; border-radius:999px;
+             background:#1b1f2a; color:#fff; opacity:0; transition:opacity .25s; white-space:nowrap; }
+  #message.show { opacity:1; }
+  #message.bad { background:#d63c32; } #message.good { background:#0b8a4a; } #message.info { background:#2b59c3; }
+
+  /* panel, right */
+  #panel { top:16px; right:16px; width:300px; font:13px ui-monospace, Consolas, monospace; }
+  #panel h4 { margin:10px 0 6px; font:700 11px system-ui, sans-serif; letter-spacing:.1em; color:#6c7690; }
+  #panel h4:first-child { margin-top:0; }
+  #panel table { width:100%; border-collapse:collapse; }
+  #panel td { padding:1px 0; } #panel td:last-child { text-align:right; font-weight:700; }
+  #code div { white-space:pre; padding:1px 6px; border-radius:4px; }
+  #code div.on { background:#ffd27a; }
+  #minimap { display:block; width:268px; height:130px; background:#f2f5f9; border-radius:8px; }
+
+  /* controls, bottom */
+  #controls { bottom:20px; left:50%; transform:translateX(-50%); display:flex; gap:14px; pointer-events:auto; }
+  #controls button { font:700 18px system-ui, sans-serif; padding:14px 26px; border:0; border-radius:12px; cursor:pointer; color:#fff; box-shadow:0 5px 0 rgba(0,0,0,.2); }
+  #controls button:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.2); }
+  #leftBtn { background:#2b59c3; } #rightBtn { background:#c0392b; }
+  kbd { font:12px ui-monospace, Consolas, monospace; background:rgba(255,255,255,.25); border-radius:4px; padding:1px 6px; margin:0 4px; }
+
+  /* start / end screens */
+  .screen { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(20,30,45,.55); }
+  .screen.hidden { display:none; }
+  .screen .card { max-width:560px; padding:28px 32px; }
+  .screen h1 { margin:0 0 8px; font-size:34px; }
+  .screen p { margin:8px 0; }
+  .screen ol { margin:8px 0 16px 20px; padding:0; } .screen li { margin:4px 0; }
+  .modes { display:flex; gap:12px; margin-top:16px; }
+  .modes button { flex:1; font:700 16px system-ui, sans-serif; padding:14px; border-radius:12px; border:3px solid #2b59c3; background:#fff; color:#2b59c3; cursor:pointer; }
+  .modes button.primary { background:#2b59c3; color:#fff; }
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:14px 0; }
+  .stats div { background:#f2f5f9; border-radius:10px; padding:10px; text-align:center; }
+  .stats b { display:block; font-size:26px; }
+  .insight { background:#fff6db; border-radius:10px; padding:10px 12px; }
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+
+<div class="hud card" id="parcelBox">
+  <div id="parcel">50</div>
+  <div><small>Input array: inserted left to right</small><div id="queue"></div><small>Your route</small><div id="route"></div></div>
+</div>
+<div class="hud" id="message"></div>
+
+<div class="hud card" id="panel">
+  <h4>VARIABLES</h4>
+  <table>
+    <tr><td>i</td><td id="v-i"></td></tr>
+    <tr><td>parcel = arr[i]</td><td id="v-parcel"></td></tr>
+    <tr><td>node.key</td><td id="v-key"></td></tr>
+    <tr><td>node.left</td><td id="v-left"></td></tr>
+    <tr><td>node.right</td><td id="v-right"></td></tr>
+    <tr><td>comparisons</td><td id="v-cmp"></td></tr>
+  </table>
+  <h4>THE TREE</h4>
+  <table>
+    <tr><td>parcels delivered</td><td id="v-done"></td></tr>
+    <tr><td id="w-nodes">junctions (nodes)</td><td id="v-nodes"></td></tr>
+    <tr><td>height</td><td id="v-height"></td></tr>
+    <tr><td>mistakes</td><td id="v-err"></td></tr>
+  </table>
+  <h4>PSEUDOCODE</h4>
+  <div id="code"></div>
+  <h4>MAP</h4>
+  <canvas id="minimap" width="536" height="260"></canvas>
+</div>
+
+<div class="hud" id="controls">
+  <button id="leftBtn"><kbd>←</kbd> Left: smaller</button>
+  <button id="rightBtn">Right: bigger <kbd>→</kbd></button>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <h1 id="startTitle">Fork in the Road</h1>
+    <p id="intro">You deliver numbered parcels on a highway that is a <b>binary search tree</b>.</p>
+    <ol>
+      <li id="rule0">The first number in the array, <code>arr[0]</code>, becomes the first junction: the <b>root</b>.</li>
+      <li>Every fork has a sign with a number.</li>
+      <li>Parcel <b>smaller</b> than the sign? Take the <b>left</b> exit. <b>Bigger</b>? Take the <b>right</b> exit.</li>
+      <li id="rule3">When the road ends, a new junction is built there with your parcel's number.</li>
+    </ol>
+    <p>Steer with <kbd style="background:#e6e9ef">←</kbd><kbd style="background:#e6e9ef">→</kbd> or A / D. Deliver the other 10 parcels, one by one.</p>
+    <div class="modes">
+      <button class="primary" id="randomBtn">Random parcels</button>
+      <button id="sortedBtn">Parcels in order</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <div class="card">
+    <h1>All parcels delivered!</h1>
+    <div class="stats">
+      <div><b id="s-height"></b>tree height</div>
+      <div><b id="s-avg"></b>avg forks per parcel</div>
+      <div><b id="s-err"></b>mistakes</div>
+    </div>
+    <p class="insight" id="s-insight"></p>
+    <div class="modes">
+      <button class="primary" id="againRandom">Play again: random</button>
+      <button id="againSorted">Try: parcels in order</button>
+    </div>
+  </div>
+</div>
+
+<script>/*BUNDLE*/</script>
+</body>
+</html>

@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fork in the Road</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; }
+  canvas { display: block; }
+  #msg { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 22px;
+    border-radius: 12px; font: bold 22px Arial, Helvetica, sans-serif; color: #fff; opacity: 0;
+    transition: opacity 0.6s; pointer-events: none; z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  #msg.show { opacity: 1; transition: none; }
+  #msg.good { background: #2e9e4f; }
+  #msg.bad { background: #d63a2f; }
+  #buttons { position: fixed; bottom: 22px; left: 0; right: 0; display: flex; justify-content: center; gap: 24px; z-index: 5; }
+  .choice { font: bold 24px Arial, Helvetica, sans-serif; color: #fff; border: none; border-radius: 16px;
+    padding: 18px 34px; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.25); }
+  .choice:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  #btnL { background: #2f6fe4; }
+  #btnR { background: #e04a3c; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="msg"></div>
+<div id="buttons">
+  <button id="btnL" class="choice">← Left: smaller</button>
+  <button id="btnR" class="choice">Right: bigger →</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ---------- renderer, scene, camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfe3ff);
+scene.fog = new THREE.Fog(0xbfe3ff, 70, 230);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 600);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7cb860, 1.0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff3d6, 1.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45;
+sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45;
+sun.shadow.camera.bottom = -45;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 200;
+sun.shadow.bias = -0.0005;
+sun.shadow.radius = 3;
+scene.add(sun);
+scene.add(sun.target);
+
+// ---------- ground ----------
+const groundGeo = new THREE.PlaneGeometry(1200, 1200);
+groundGeo.rotateX(-Math.PI / 2);
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x7cb860 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- road ----------
+const ROAD_W = 3.4;
+const TILE = 6.8; // world length of one texture tile along the road
+
+function makeRoadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4a4f57';
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#ffffff';              // white edge lines
+  g.fillRect(6, 0, 5, 256);
+  g.fillRect(117, 0, 5, 256);
+  g.fillStyle = '#f2c230';              // dashed yellow centre line
+  g.fillRect(61, 16, 6, 112);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+const roadMat = new THREE.MeshLambertMaterial({ map: makeRoadTexture() });
+
+let roadCounter = 0;
+function makeRoad() {
+  const geo = new THREE.PlaneGeometry(ROAD_W, 1);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, roadMat);
+  m.receiveShadow = true;
+  m.position.y = 0.02 + (roadCounter++ % 40) * 0.0015;
+  return m;
+}
+// stretches a road mesh so that it runs from (x1,z1) to (x2,z2)
+function placeRoad(m, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz) || 0.001;
+  m.position.x = (x1 + x2) / 2;
+  m.position.z = (z1 + z2) / 2;
+  m.rotation.y = Math.atan2(dx, dz);
+  m.scale.z = len;
+  const uv = m.geometry.attributes.uv;
+  const v = len / TILE;
+  uv.setY(0, v); uv.setY(1, v); uv.setY(2, 0); uv.setY(3, 0);
+  uv.needsUpdate = true;
+}
+
+const entryRoad = makeRoad();
+placeRoad(entryRoad, 0, 25, 0, 0);
+scene.add(entryRoad);
+
+// ---------- junction disc ----------
+function makeDisc() {
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 2.6, 0.1, 48),
+    new THREE.MeshLambertMaterial({ color: 0x565c66 })
+  );
+  m.position.y = 0.05;
+  m.receiveShadow = true;
+  return m;
+}
+
+// ---------- highway sign ----------
+function makeSignTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 292;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1f7a44';
+  g.fillRect(0, 0, 512, 292);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 8;
+  g.strokeRect(12, 12, 488, 268);
+  g.fillStyle = '#ffffff';
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.font = 'bold 150px Arial, Helvetica, sans-serif';
+  g.fillText(text, 256, 120);
+  g.font = 'bold 34px Arial, Helvetica, sans-serif';
+  g.textAlign = 'left';
+  g.fillText('◀ smaller', 36, 238);
+  g.textAlign = 'right';
+  g.fillText('bigger ▶', 476, 238);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeSign(text) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.14, 4.7, 12),
+    new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.6, metalness: 0.4 })
+  );
+  pole.position.set(0, 2.35, -0.12);
+  pole.castShadow = true;
+  g.add(pole);
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 2.6, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x1f7a44, roughness: 0.7 })
+  );
+  board.position.set(0, 4.6, 0);
+  board.castShadow = true;
+  g.add(board);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 2.6),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture(text) })
+  );
+  face.position.set(0, 4.6, 0.09);
+  g.add(face);
+  return g;
+}
+
+// ---------- the van ----------
+function stdMat(color, rough = 0.5, metal = 0.0) {
+  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+}
+function rbox(w, h, d, mat, x, y, z, r = 0.12) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+  m.position.set(x, y, z);
+  return m;
+}
+
+function makeVan() {
+  const van = new THREE.Group();
+  const body = new THREE.Group();
+  van.add(body);
+
+  const red = stdMat(0xc8372d, 0.45);
+  const cream = stdMat(0xf3e9d2, 0.6);
+  const dark = stdMat(0x1c2733, 0.2, 0.2);
+  const grey = stdMat(0x8a9099, 0.4, 0.5);
+  const tan = stdMat(0xc9a26b, 0.8);
+  const tape = stdMat(0xe8d3a8, 0.8);
+
+  // chassis, cab and cargo box (the van drives towards -z)
+  body.add(rbox(2.0, 0.6, 4.6, red, 0, 0.78, 0, 0.18));
+  body.add(rbox(2.0, 1.6, 2.9, cream, 0, 1.9, 0.8, 0.2));
+  body.add(rbox(2.02, 0.28, 2.9, red, 0, 1.45, 0.8, 0.1));          // stripe on the cargo box
+  body.add(rbox(1.96, 1.15, 1.6, red, 0, 1.68, -1.35, 0.25));
+  body.add(rbox(1.7, 0.55, 0.12, dark, 0, 1.95, -2.1, 0.05));        // windscreen
+  body.add(rbox(0.1, 0.5, 1.0, dark, 0.99, 1.95, -1.3, 0.04));       // side windows
+  body.add(rbox(0.1, 0.5, 1.0, dark, -0.99, 1.95, -1.3, 0.04));
+  body.add(rbox(2.1, 0.22, 0.25, grey, 0, 0.58, -2.35, 0.08));       // bumpers
+  body.add(rbox(2.1, 0.22, 0.25, grey, 0, 0.58, 2.35, 0.08));
+
+  // lights
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff7cc, emissive: 0xffee99, emissiveIntensity: 0.8 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xcc1111, emissive: 0xaa0000, emissiveIntensity: 0.7 });
+  for (const sx of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), headMat);
+    hl.scale.set(1, 1, 0.5);
+    hl.position.set(sx * 0.7, 0.9, -2.3);
+    body.add(hl);
+    body.add(rbox(0.25, 0.3, 0.1, tailMat, sx * 0.8, 1.0, 2.3, 0.04));
+  }
+
+  // roof rack with parcels
+  const rackMat = stdMat(0x333840, 0.5, 0.6);
+  for (const sx of [-0.9, 0.9]) {
+    body.add(rbox(0.06, 0.08, 2.7, rackMat, sx, 2.86, 0.8, 0.02));
+    for (const sz of [-0.45, 2.05]) {
+      body.add(rbox(0.06, 0.2, 0.06, rackMat, sx, 2.78, sz, 0.02));
+    }
+  }
+  for (const sz of [-0.3, 0.8, 1.9]) {
+    body.add(rbox(1.8, 0.06, 0.06, rackMat, 0, 2.9, sz, 0.02));
+  }
+  const parcels = [
+    [0.8, 0.55, 0.8, -0.45, 3.2, 0.0, 0.1],
+    [0.7, 0.45, 0.9, 0.4, 3.15, 0.9, -0.15],
+    [0.6, 0.5, 0.6, -0.3, 3.18, 1.8, 0.3]
+  ];
+  for (const [w, h, d, x, y, z, ry] of parcels) {
+    const p = rbox(w, h, d, tan, x, y, z, 0.04);
+    p.rotation.y = ry;
+    body.add(p);
+    const t = rbox(w + 0.02, h + 0.02, 0.1, tape, x, y, z, 0.01);
+    t.rotation.y = ry;
+    body.add(t);
+  }
+
+  // wheels: pivot (steering) -> spin (rolling) -> tyre + rim
+  const tyreMat = stdMat(0x111111, 0.9);
+  const rimMat = stdMat(0xd8dde3, 0.25, 0.8);
+  const wheels = [];
+  const wheelDefs = [
+    [-1.03, -1.45, true], [1.03, -1.45, true],
+    [-1.03, 1.55, false], [1.03, 1.55, false]
+  ];
+  for (const [x, z, front] of wheelDefs) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.45, z);
+    const spin = new THREE.Group();
+    pivot.add(spin);
+    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.32, 24), tyreMat);
+    tyre.rotation.z = Math.PI / 2;
+    spin.add(tyre);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    spin.add(rim);
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.08), tyreMat);   // makes the spin visible
+    spin.add(hub);
+    van.add(pivot);
+    wheels.push({ pivot, spin, front });
+  }
+
+  van.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  return { group: van, body, wheels };
+}
+
+const van = makeVan();
+scene.add(van.group);
+
+// ---------- data: the array and the binary search tree ----------
+function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+const arr = [randInt(40, 60)];                 // arr[0]: 40..60
+while (arr.length < 11) {                      // 10 more different numbers, 1..99
+  const n = randInt(1, 99);
+  if (!arr.includes(n)) arr.push(n);
+}
+
+class Node {
+  constructor(key) {
+    this.key = key;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+const root = new Node(arr[0]);
+
+function insert(key) {
+  let node = root;
+  while (true) {
+    if (key < node.key) {
+      if (node.left === null) { node.left = new Node(key); return node.left; }
+      node = node.left;
+    } else {
+      if (node.right === null) { node.right = new Node(key); return node.right; }
+      node = node.right;
+    }
+  }
+}
+
+// ---------- drawing the tree ----------
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+const views = new Map();          // Node -> view
+const DEAD_DX = 3.5, DEAD_DZ = 10;
+const SIDES = ['left', 'right'];
+
+function makeCones() {
+  const g = new THREE.Group();
+  const orange = stdMat(0xff6a1a, 0.6);
+  const white = stdMat(0xffffff, 0.6);
+  for (const ox of [-1, 0, 1]) {
+    const c = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 16), orange);
+    cone.position.y = 0.45;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.16, 16), white);
+    band.position.y = 0.5;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.8), orange);
+    base.position.y = 0.03;
+    c.add(cone, band, base);
+    c.position.x = ox * 0.95;
+    g.add(c);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+function createView(node, x, z) {
+  const group = new THREE.Group();
+  group.add(makeDisc());
+  const sign = makeSign(String(node.key));
+  sign.position.set(0, 0, -7);
+  group.add(sign);
+  treeGroup.add(group);
+  const v = { node, x, z, tx: x, tz: z, group, sign, roads: {}, cones: {}, shake: 0 };
+  for (const side of SIDES) {
+    const road = makeRoad();
+    treeGroup.add(road);
+    v.roads[side] = road;
+    const cones = makeCones();
+    treeGroup.add(cones);
+    v.cones[side] = cones;
+  }
+  views.set(node, v);
+  return v;
+}
+
+function deadEnd(v, side) {
+  return { x: v.x + (side === 'left' ? -DEAD_DX : DEAD_DX), z: v.z - DEAD_DZ };
+}
+
+function updateViews(dt) {
+  const k = 1 - Math.exp(-6 * dt);
+  for (const v of views.values()) {
+    v.x += (v.tx - v.x) * k;
+    v.z += (v.tz - v.z) * k;
+    if (Math.abs(v.tx - v.x) < 0.001) v.x = v.tx;
+    if (Math.abs(v.tz - v.z) < 0.001) v.z = v.tz;
+    v.group.position.set(v.x, 0, v.z);
+  }
+  for (const v of views.values()) {
+    for (const side of SIDES) {
+      const child = v.node[side];
+      const road = v.roads[side];
+      const cones = v.cones[side];
+      if (child) {
+        const c = views.get(child);
+        placeRoad(road, v.x, v.z, c.x, c.z);
+        cones.visible = false;
+      } else {
+        const e = deadEnd(v, side);
+        placeRoad(road, v.x, v.z, e.x, e.z);
+        cones.visible = true;
+        cones.position.set(e.x, 0, e.z);
+        cones.rotation.y = Math.atan2(e.x - v.x, e.z - v.z);
+      }
+    }
+  }
+}
+
+// nodes in-order (left subtree, node, right subtree), with their depth
+function inorder(node, depth, out) {
+  if (node === null) return out;
+  inorder(node.left, depth + 1, out);
+  out.push({ node, depth });
+  inorder(node.right, depth + 1, out);
+  return out;
+}
+
+// x = (in-order position - position of root) * 7, z = -depth * 16
+function layout() {
+  const list = inorder(root, 0, []);
+  const rootPos = list.findIndex(e => e.node === root);
+  list.forEach((e, k) => {
+    const tx = (k - rootPos) * 7;
+    const tz = -e.depth * 16;
+    let v = views.get(e.node);
+    if (!v) v = createView(e.node, tx, tz);
+    v.tx = tx;
+    v.tz = tz;
+  });
+}
+
+function redraw() {
+  layout();
+  for (const v of views.values()) { v.x = v.tx; v.z = v.tz; }
+  updateViews(0);
+}
+
+redraw();
+
+// ---------- messages and buttons ----------
+const msgEl = document.getElementById('msg');
+let msgTimer = null;
+function showMsg(text, kind, sticky) {
+  msgEl.textContent = text;
+  msgEl.className = 'show ' + kind;
+  clearTimeout(msgTimer);
+  if (!sticky) msgTimer = setTimeout(() => { msgEl.className = kind; }, 3000);   // fades out after 3 s
+}
+
+// ---------- the parcel label above the van ----------
+const labelCanvas = document.createElement('canvas');
+labelCanvas.width = 128; labelCanvas.height = 128;
+const labelTex = new THREE.CanvasTexture(labelCanvas);
+labelTex.colorSpace = THREE.SRGBColorSpace;
+const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, depthTest: false }));
+labelSprite.scale.set(1.3, 1.3, 1);
+labelSprite.position.set(0, 4.0, 0.8);
+labelSprite.renderOrder = 10;
+van.group.add(labelSprite);
+
+function setLabel(n) {
+  const g = labelCanvas.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = '#ff8a1f';
+  g.beginPath();
+  g.arc(64, 64, 58, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 6;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 60px Arial, Helvetica, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(n), 64, 68);
+  labelTex.needsUpdate = true;
+}
+
+// ---------- game state ----------
+const SPEED = 16;
+const LAST = 10;                  // parcels arr[1] .. arr[10]
+let i = 1;
+let parcel = arr[i];
+let comparisons = 0;
+let mistakes = 0;
+let delivered = 0;                // parcels built so far
+let phase = 'drive';              // drive | fork | dead | built | end
+let current = root;               // the junction the van is at or driving to
+let queued = null;                // a key pressed while the van was driving
+let target = null;                // where the van is driving: {x, z, cb}
+let waitTimer = 0;
+
+const vanPos = new THREE.Vector3(0, 0, 25);   // start of the first road
+let heading = 0;
+
+function angDiff(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function go(x, z, cb, ph) {
+  phase = ph;
+  target = { x, z, cb };
+}
+
+function startParcel() {
+  parcel = arr[i];
+  comparisons = 0;
+  queued = null;
+  current = root;
+  setLabel(parcel);
+  vanPos.set(0, 0, 25);                      // back to the start of the first road
+  heading = 0;
+  van.group.position.copy(vanPos);
+  van.group.rotation.y = heading;
+  placeCamera(true, 0);
+  const rv = views.get(root);
+  go(rv.x, rv.z, arriveAtFork, 'drive');
+}
+
+function arriveAtFork() {
+  phase = 'fork';
+  if (queued) {
+    const q = queued;
+    queued = null;
+    choose(q);
+  }
+}
+
+function choose(dir) {
+  if (phase === 'drive') { queued = dir; return; }   // use it when the van reaches the fork
+  if (phase !== 'fork') return;
+  const key = current.key;
+  const goLeft = parcel < key;
+  const correct = goLeft ? 'left' : 'right';
+  const cv = views.get(current);
+  if (dir !== correct) {
+    mistakes++;
+    cv.shake = 0.6;
+    showMsg(goLeft
+      ? `${parcel} < ${key}, so go LEFT (smaller).`
+      : `${parcel} > ${key}, so go RIGHT (bigger).`, 'bad');
+    return;
+  }
+  comparisons++;
+  showMsg(`${parcel} ${goLeft ? '<' : '>'} ${key}: ${dir}`, 'good');
+  const child = current[dir];
+  if (child) {
+    current = child;
+    const nv = views.get(child);
+    go(nv.x, nv.z, arriveAtFork, 'drive');
+  } else {
+    // dead end: drive to the end of it (nose at the cones), then build the junction
+    const e = deadEnd(cv, dir);
+    const dx = e.x - cv.x, dz = e.z - cv.z;
+    const len = Math.hypot(dx, dz);
+    go(e.x - dx / len * 2.4, e.z - dz / len * 2.4, buildHere, 'dead');
+  }
+}
+
+function buildHere() {
+  const parent = current;
+  const side = parcel < parent.key ? 'left' : 'right';
+  const e = deadEnd(views.get(parent), side);
+  const node = insert(parcel);
+  createView(node, e.x, e.z);       // starts at the end of the dead-end road
+  layout();                         // new targets: every junction slides to its place
+  current = node;
+  delivered++;
+  phase = 'built';
+  waitTimer = 1.5;
+}
+
+function finishGame() {
+  phase = 'end';
+  showMsg('All parcels delivered!', 'good', true);
+}
+
+function updateGame(dt) {
+  if (target) {
+    const dx = target.x - vanPos.x, dz = target.z - vanPos.z;
+    const dist = Math.hypot(dx, dz);
+    const step = SPEED * dt;
+    if (dist > 0.01) {
+      const want = Math.atan2(-dx, -dz);
+      heading += angDiff(heading, want) * (1 - Math.exp(-10 * dt));
+    }
+    if (dist <= step) {
+      vanPos.x = target.x; vanPos.z = target.z;
+      const cb = target.cb;
+      target = null;
+      cb();
+    } else {
+      vanPos.x += dx / dist * step;
+      vanPos.z += dz / dist * step;
+    }
+  } else if (phase === 'built') {
+    // the van rides along while its new junction slides into place
+    const nv = views.get(current);
+    const k = 1 - Math.exp(-5 * dt);
+    vanPos.x += (nv.x - vanPos.x) * k;
+    vanPos.z += (nv.z - vanPos.z) * k;
+    waitTimer -= dt;
+    if (waitTimer <= 0) {
+      if (i >= LAST) finishGame();
+      else { i++; startParcel(); }
+    }
+  }
+
+  for (const v of views.values()) {              // the sign shakes after a wrong choice
+    if (v.shake > 0) {
+      v.shake = Math.max(0, v.shake - dt);
+      const a = v.shake / 0.6;
+      v.sign.position.x = Math.sin(v.shake * 70) * 0.35 * a;
+      v.sign.rotation.z = Math.sin(v.shake * 60) * 0.08 * a;
+    } else {
+      v.sign.position.x = 0;
+      v.sign.rotation.z = 0;
+    }
+  }
+  van.group.position.copy(vanPos);
+  van.group.rotation.y = heading;
+}
+
+// ---------- input ----------
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { choose('left'); e.preventDefault(); }
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') { choose('right'); e.preventDefault(); }
+});
+document.getElementById('btnL').addEventListener('click', e => { choose('left'); e.currentTarget.blur(); });
+document.getElementById('btnR').addEventListener('click', e => { choose('right'); e.currentTarget.blur(); });
+
+// ---------- camera and main loop ----------
+const camTarget = new THREE.Vector3();
+const lookTarget = new THREE.Vector3();
+function placeCamera(snap, dt) {
+  camTarget.set(vanPos.x, vanPos.y + 7, vanPos.z + 11);      // 11 behind, 7 above
+  lookTarget.set(vanPos.x, 1.5, vanPos.z - 10);              // looking ahead of the van
+  if (snap) {
+    camera.position.copy(camTarget);
+    camera.userData.look = lookTarget.clone();
+  } else {
+    const k = 1 - Math.exp(-8 * dt);
+    camera.position.lerp(camTarget, k);
+    camera.userData.look.lerp(lookTarget, k);
+  }
+  camera.lookAt(camera.userData.look);
+}
+
+van.group.position.copy(vanPos);
+placeCamera(true, 0);
+startParcel();
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  updateViews(dt);
+  updateGame(dt);
+  placeCamera(false, dt);
+  sun.position.set(vanPos.x + 30, 50, vanPos.z + 20);
+  sun.target.position.set(vanPos.x, 0, vanPos.z - 5);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// test hook
+window.__test = {
+  get parcel() { return parcel; },
+  get nodeKey() { return current ? current.key : null; },
+  get phase() { return phase; },
+  get delivered() { return delivered; }
+};
+</script>
+</body>
+</html>

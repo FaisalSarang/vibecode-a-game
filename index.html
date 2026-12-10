@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibecode a Game · Algorithms Workshop</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#14171f; color:#eef1f6; font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1120px; margin:0 auto; padding:56px 24px 40px; }
+  .kicker { font:700 13px system-ui, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:#ffb547; margin:0 0 8px; }
+  h1 { margin:0 0 10px; font-size:40px; line-height:1.15; }
+  .lead { margin:0 0 36px; color:#9aa3b5; max-width:720px; font-size:17px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:24px; }
+  .game { display:flex; flex-direction:column; border-radius:18px; overflow:hidden; background:#1c202b; border:1px solid #2c3242; transition:transform .15s, border-color .15s; }
+  .game:hover { transform:translateY(-3px); border-color:#5f6b85; }
+  .shot { display:block; aspect-ratio:16/9; background:#242a38 center/cover no-repeat; position:relative; }
+  .badge { position:absolute; top:14px; left:14px; font:800 13px system-ui, sans-serif; padding:4px 10px; border-radius:999px; background:rgba(20,23,31,.85); }
+  .info { padding:20px 22px 22px; display:flex; flex-direction:column; gap:12px; flex:1; }
+  .info h2 { margin:0; font-size:24px; }
+  .info p { margin:0; color:#9aa3b5; }
+  .algo { color:#eef1f6; font-weight:600; }
+  .links { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; padding-top:6px; }
+  .links a { text-decoration:none; font-weight:700; font-size:15px; padding:10px 16px; border-radius:10px; border:2px solid #3a4256; color:#eef1f6; }
+  .links a.play { border-color:transparent; color:#14171f; }
+  .links a:hover { border-color:#8b95ad; }
+  .g1 .badge { color:#ffb547; } .g1 a.play { background:#ffb547; }
+  .g2 .badge { color:#4fd18b; } .g2 a.play { background:#4fd18b; }
+  footer { margin-top:40px; color:#6c7690; font-size:14px; }
+  footer a { color:#9aa3b5; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Algorithms workshop · Vibecode a Game</p>
+  <h1>Pick a game to play</h1>
+  <p class="lead">Two games built from specific prompts, each one an algorithm you play yourself. Every game runs in the browser, offline, from a single HTML file. Each one has restyled versions that keep the same logic.</p>
+
+  <div class="grid">
+    <article class="game g1">
+      <a class="shot" href="game1-bubble-sort/index.html" style="background-image:url(assets/game1.jpg)"><span class="badge">2D · Game 1</span></a>
+      <div class="info">
+        <h2>Bubble Swap</h2>
+        <p><span class="algo">Bubble sort.</span> You are the algorithm: compare the two bars under the pointer and decide to swap or not. Live variables, counters and pseudocode show every step.</p>
+        <div class="links">
+          <a class="play" href="game1-bubble-sort/index.html">Play</a>
+          <a href="game1-bubble-sort/variants/index.html">4 versions</a>
+          <a href="https://github.com/FaisalSarang/vibecode-a-game/blob/main/game1-bubble-sort/PROMPTS.md">Prompts</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="game g2">
+      <a class="shot" href="game2-fork-in-the-road/index.html" style="background-image:url(assets/game2.jpg)"><span class="badge">3D · Game 2</span></a>
+      <div class="info">
+        <h2>Fork in the Road</h2>
+        <p><span class="algo">Binary search tree insertion.</span> Deliver parcels on a highway shaped like a BST: left if smaller, right if bigger, and build a new junction where the road ends.</p>
+        <div class="links">
+          <a class="play" href="game2-fork-in-the-road/index.html">Play</a>
+          <a href="game2-fork-in-the-road/variants/index.html">4 versions</a>
+          <a href="https://github.com/FaisalSarang/vibecode-a-game/blob/main/game2-fork-in-the-road/PROMPTS.md">Prompts</a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <footer>Built with step-by-step prompts. The workshop slides are in <a href="Vibecode-a-Game.pptx">Vibecode-a-Game.pptx</a>.</footer>
+</main>
+</body>
+</html>

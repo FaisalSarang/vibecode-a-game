@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUBBLE.EXE · Retro</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         background:#050805; color:#39ff6a; font:16px/1.4 "Courier New", ui-monospace, Consolas, monospace; }
+  h1 { margin:0 0 4px; font-size:30px; letter-spacing:.2em; text-shadow:0 0 10px #39ff6a; }
+  .sub { margin:0 0 16px; color:#1fae47; text-align:center; text-transform:uppercase; letter-spacing:.06em; font-size:14px; }
+  canvas { width:min(1000px, 96vw); aspect-ratio:1000 / 560; display:block; border:3px solid #1fae47; border-radius:6px;
+           box-shadow:0 0 30px rgba(57,255,106,.25); }
+  .controls { display:flex; gap:14px; margin-top:18px; }
+  button { font:700 17px "Courier New", ui-monospace, monospace; padding:12px 22px; background:#050805; cursor:pointer;
+           border:3px solid currentColor; text-transform:uppercase; letter-spacing:.1em; box-shadow:4px 4px 0 currentColor; }
+  button:active:not(:disabled) { transform:translate(4px, 4px); box-shadow:none; }
+  #swapBtn { color:#ffb000; }
+  #keepBtn { color:#39ff6a; }
+  #newBtn  { color:#5ad1ff; }
+  button:disabled { opacity:.3; cursor:default; }
+  kbd { font:inherit; font-size:12px; opacity:.7; margin-left:6px; }
+</style>
+</head>
+<body>
+<h1>BUBBLE.EXE</h1>
+<p class="sub">&gt; if arr[j] &gt; arr[j+1] then SWAP else DON'T. build combos for points_</p>
+<canvas id="game"></canvas>
+<div class="controls">
+  <button id="swapBtn">Swap<kbd>[S]</kbd></button>
+  <button id="keepBtn">Don't swap<kbd>[D]</kbd></button>
+  <button id="newBtn">New game<kbd>[N]</kbd></button>
+</div>
+
+<script>
+// ===================================================================
+// Bubble sort logic (identical in every version of the game)
+// ===================================================================
+const N = 7;
+let arr, i, j, swapped, comparisons, swaps, mistakes, passes, sortedFrom, done;
+
+function inversions(a) {
+  let n = 0;
+  for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) if (a[x] > a[y]) n++;
+  return n;
+}
+
+function resetSort() {
+  do { arr = Array.from({ length: N }, (_, k) => k + 1).sort(() => Math.random() - 0.5); }
+  while (inversions(arr) < 8);
+  i = 0; j = 0; swapped = false;
+  comparisons = 0; swaps = 0; mistakes = 0; passes = 0;
+  sortedFrom = N; done = false;
+}
+
+// One decision by the player. Returns what happened so the view can animate it.
+function step(playerSwaps) {
+  if (done) return null;
+  const left = arr[j], right = arr[j + 1], shouldSwap = left > right;
+  if (playerSwaps !== shouldSwap) { mistakes++; return { type: 'wrong', j, left, right, shouldSwap }; }
+
+  comparisons++;
+  const ev = { type: shouldSwap ? 'swap' : 'keep', j, left, right };
+  if (shouldSwap) { [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; swaps++; swapped = true; }
+  j++;
+  if (j > N - 2 - i) {                       // end of this pass
+    passes = i + 1;
+    sortedFrom = N - 1 - i;
+    ev.passEnd = true;
+    if (!swapped) { done = true; sortedFrom = 0; ev.finished = 'early'; }
+    else {
+      i++;
+      if (i > N - 2) { done = true; sortedFrom = 0; ev.finished = 'all'; }
+      else { j = 0; swapped = false; }
+    }
+  }
+  return ev;
+}
+
+const CODE = [
+  'for i = 0 to n-2:',
+  '  swapped = false',
+  '  for j = 0 to n-2-i:',
+  '    if arr[j] > arr[j+1]:',
+  '      swap(arr[j], arr[j+1])',
+  '      swapped = true',
+  '  if not swapped: break',
+];
+
+// ===================================================================
+// Retro arcade view
+// ===================================================================
+const W = 1000, H = 560;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+
+const GREEN = '#39ff6a', DIM = '#1a7a35', AMBER = '#ffb000', RED = '#ff3b3b', CYAN = '#5ad1ff';
+const FONT = '"Courier New", ui-monospace, Consolas, monospace';
+const AREA_L = 30, AREA_R = 630, PANEL_X = 655, FLOOR = 380, BLOCK = 30, BGAP = 4;
+const slotW = (AREA_R - AREA_L) / N, stackW = 56;
+const slotX = k => AREA_L + slotW * k + (slotW - stackW) / 2;
+
+let stacks = [], sparks = [];
+let score = 0, combo = 1, shake = 0, flash = 0, line = 3, message = '', messageColor = GREEN, messageTime = 0;
+let muted = false, audio = null;
+
+// ---------------------------------------------------------------- 8-bit sound
+function beep(freq, dur = 0.08, type = 'square', vol = 0.06, delay = 0) {
+  if (muted) return;
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  const o = audio.createOscillator(), g = audio.createGain();
+  const t = audio.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  keep: () => beep(880, 0.06),
+  swap: () => { beep(440, 0.07); beep(660, 0.09, 'square', 0.06, 0.07); },
+  wrong: () => { beep(110, 0.25, 'sawtooth', 0.08); },
+  lock: () => [523, 659, 784].forEach((f, k) => beep(f, 0.1, 'square', 0.05, k * 0.08)),
+  win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, k) => beep(f, 0.14, 'square', 0.05, k * 0.11)),
+};
+
+// ---------------------------------------------------------------- game flow
+function newGame() {
+  resetSort();
+  stacks = arr.map((v, k) => ({ value: v, x: slotX(k), fromX: slotX(k), toX: slotX(k), t0: 0, hop: 0, jitter: 0 }));
+  sparks = []; score = 0; combo = 1;
+  say('> PASS 1 START. COMPARE arr[j] AND arr[j+1]', GREEN);
+  line = 3;
+  updateButtons();
+}
+
+function decide(playerSwaps) {
+  const ev = step(playerSwaps);
+  if (!ev) return;
+  const now = performance.now();
+  const a = stacks[ev.j], b = stacks[ev.j + 1];
+
+  if (ev.type === 'wrong') {
+    combo = 1; shake = 14; flash = 1; a.jitter = b.jitter = 1;
+    sfx.wrong();
+    say(ev.shouldSwap ? `ERR: ${ev.left} > ${ev.right}. MUST SWAP` : `ERR: ${ev.left} < ${ev.right}. ALREADY IN ORDER`, RED);
+    line = 3;
+    return;
+  }
+
+  score += 100 * combo;
+  const gained = 100 * combo;
+  combo = Math.min(8, combo + 1);
+  if (ev.type === 'swap') {
+    [stacks[ev.j], stacks[ev.j + 1]] = [b, a];
+    // both stacks jump: the left one hops high over the right one
+    Object.assign(a, { fromX: a.x, toX: slotX(ev.j + 1), t0: now, hop: 120 });
+    Object.assign(b, { fromX: b.x, toX: slotX(ev.j), t0: now, hop: 40 });
+    sfx.swap();
+    say(`SWAP ${ev.left}<->${ev.right}  +${gained}`, AMBER);
+    line = 4;
+  } else {
+    sfx.keep();
+    say(`OK ${ev.left} < ${ev.right}  +${gained}`, GREEN);
+    line = 3;
+  }
+
+  if (ev.passEnd) {
+    score += 500;
+    const idx = ev.finished ? [...Array(N).keys()] : [sortedFrom];
+    idx.forEach(k => explode(slotX(k) + stackW / 2, FLOOR - arr[k] * (BLOCK + BGAP)));
+    if (ev.finished) {
+      sfx.win();
+      say(ev.finished === 'early' ? `NO SWAPS IN PASS ${passes} -> BREAK  +500` : 'ALL PASSES DONE  +500', CYAN);
+      line = 6;
+    } else {
+      setTimeout(sfx.lock, 180);
+      say(`PASS ${passes} DONE. [${arr[sortedFrom]}] LOCKED  +500`, CYAN);
+      line = 1;
+    }
+  }
+  updateButtons();
+}
+
+function explode(x, y) {
+  for (let k = 0; k < 18; k++) sparks.push({ x, y, vx: (Math.random() - 0.5) * 8, vy: -Math.random() * 7, life: 1 });
+}
+
+function say(t, c) { message = t; messageColor = c; messageTime = performance.now(); }
+function updateButtons() { document.getElementById('swapBtn').disabled = done; document.getElementById('keepBtn').disabled = done; }
+
+document.getElementById('swapBtn').onclick = () => decide(true);
+document.getElementById('keepBtn').onclick = () => decide(false);
+document.getElementById('newBtn').onclick = newGame;
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 's') decide(true); else if (k === 'd') decide(false); else if (k === 'n') newGame();
+  else if (k === 'm') muted = !muted;
+});
+canvas.addEventListener('click', () => { if (done) newGame(); });
+
+// ---------------------------------------------------------------- drawing
+function text(s, x, y, size, color, align = 'left', glow = true) {
+  ctx.font = `bold ${size}px ${FONT}`; ctx.textAlign = align; ctx.fillStyle = color;
+  ctx.shadowColor = color; ctx.shadowBlur = glow ? 8 : 0;
+  ctx.fillText(s, x, y);
+  ctx.shadowBlur = 0;
+}
+
+function drawStacks(now) {
+  stacks.forEach((s, k) => {
+    const t = Math.min(1, (now - s.t0) / 420);
+    s.x = s.fromX + (s.toX - s.fromX) * t;
+    const lift = Math.sin(Math.PI * t) * s.hop;              // parabola-like jump
+    if (t >= 1 && s.hop) { s.hop = 0; shake = Math.max(shake, 4); }   // landing thud
+    let jx = 0;
+    if (s.jitter > 0) { jx = (Math.random() - 0.5) * 10 * s.jitter; s.jitter = Math.max(0, s.jitter - 0.04); }
+
+    const active = !done && (k === j || k === j + 1);
+    const locked = k >= sortedFrom;
+    const color = locked ? CYAN : active ? AMBER : DIM;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color; ctx.shadowBlur = active || locked ? 12 : 0;
+    for (let b = 0; b < s.value; b++) {
+      const y = FLOOR - (b + 1) * (BLOCK + BGAP) - lift;
+      ctx.fillRect(s.x + jx, y, stackW, BLOCK);
+    }
+    ctx.shadowBlur = 0;
+    // value printed above the stack, index below the floor
+    text(String(s.value), s.x + stackW / 2 + jx, FLOOR - s.value * (BLOCK + BGAP) - lift - 10, 22, color, 'center');
+    text(`[${k}]`, slotX(k) + stackW / 2, FLOOR + 26, 14, DIM, 'center', false);
+  });
+
+  ctx.fillStyle = GREEN; ctx.fillRect(AREA_L, FLOOR + 2, AREA_R - AREA_L, 3);
+
+  // pointer: blinking carets with labels
+  if (!done && Math.floor(now / 400) % 2 === 0) {
+    for (const [k, label] of [[j, `j=${j}`], [j + 1, `j+1=${j + 1}`]]) {
+      text('^^^', slotX(k) + stackW / 2, FLOOR + 56, 22, AMBER, 'center');
+      text(label, slotX(k) + stackW / 2, FLOOR + 80, 16, AMBER, 'center');
+    }
+  }
+}
+
+function drawSparks() {
+  for (const p of sparks) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life -= 0.025;
+    ctx.fillStyle = `rgba(90,209,255,${Math.max(0, p.life)})`;
+    ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, 6, 6);
+  }
+  sparks = sparks.filter(p => p.life > 0);
+}
+
+function drawHud(now) {
+  text(`SCORE ${String(score).padStart(6, '0')}`, AREA_L, 38, 22, GREEN);
+  text(`COMBO x${combo}`, AREA_R, 38, 22, combo > 1 ? AMBER : DIM, 'right');
+  const age = (now - messageTime) / 3000;
+  if (message && age < 1) text(message, (AREA_L + AREA_R) / 2, 72, 17, messageColor, 'center');
+  text(muted ? '[M] SOUND OFF' : '[M] SOUND ON', AREA_L, H - 18, 13, DIM, 'left', false);
+}
+
+function drawPanel(now) {
+  const x = PANEL_X, w = W - x - 20;
+  ctx.strokeStyle = GREEN; ctx.lineWidth = 2;
+  ctx.strokeRect(x, 20, w, H - 40);
+  ctx.fillStyle = GREEN; ctx.fillRect(x, 20, w, 26);
+  text('DEBUG :: bubble_sort()', x + 10, 39, 15, '#050805', 'left', false);
+
+  const vars = [['arr', `[${arr.join(',')}]`], ['n', N], ['i', done ? '--' : i], ['j', done ? '--' : j],
+                ['arr[j]', done ? '--' : arr[j]], ['arr[j+1]', done ? '--' : arr[j + 1]],
+                ['swapped', swapped ? 'TRUE' : 'FALSE']];
+  vars.forEach(([n, v], k) => {
+    const y = 74 + k * 22;
+    text(n.padEnd(9, ' ') + '= ', x + 14, y, 15, DIM, 'left', false);
+    text(String(v), x + 130, y, 15, n === 'swapped' && swapped ? AMBER : GREEN);
+  });
+  text('-'.repeat(30), x + 14, 236, 15, DIM, 'left', false);
+  [['comparisons', comparisons], ['swaps', swaps], ['mistakes', mistakes]].forEach(([n, v], k) => {
+    const y = 258 + k * 22;
+    text(n.padEnd(12, ' ') + '= ', x + 14, y, 15, DIM, 'left', false);
+    text(String(v), x + 160, y, 15, n === 'mistakes' && v ? RED : GREEN);
+  });
+  text('-'.repeat(30), x + 14, 336, 15, DIM, 'left', false);
+  const blink = Math.floor(now / 300) % 2 === 0;
+  CODE.forEach((src, k) => {
+    const y = 362 + k * 22;
+    const cur = k === line;
+    text((cur && blink ? '>' : ' ') + src, x + 8, y, 14, cur ? AMBER : DIM, 'left', cur);
+  });
+}
+
+function drawWin(now) {
+  ctx.fillStyle = 'rgba(5,8,5,0.88)'; ctx.fillRect(AREA_L, 120, AREA_R - AREA_L, 230);
+  ctx.strokeStyle = CYAN; ctx.lineWidth = 3; ctx.strokeRect(AREA_L + 6, 126, AREA_R - AREA_L - 12, 218);
+  const cx = (AREA_L + AREA_R) / 2;
+  text('*** SORT COMPLETE ***', cx, 172, 30, CYAN, 'center');
+  const rank = mistakes === 0 ? 'S' : mistakes <= 2 ? 'A' : 'B';
+  text(`RANK ${rank}   SCORE ${String(score).padStart(6, '0')}`, cx, 220, 24, AMBER, 'center');
+  text(`PASSES ${passes}  CMP ${comparisons}  SWP ${swaps}  ERR ${mistakes}`, cx, 262, 17, GREEN, 'center');
+  if (Math.floor(now / 500) % 2 === 0) text('PRESS [N] TO PLAY AGAIN', cx, 312, 18, GREEN, 'center');
+}
+
+function drawCrt() {
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);          // scanlines
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);                         // vignette
+  if (flash > 0) { ctx.fillStyle = `rgba(255,40,40,${flash * 0.25})`; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - 0.05); }
+}
+
+function loop(now) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#050805'; ctx.fillRect(0, 0, W, H);
+  if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.85; if (shake < 0.5) shake = 0; }
+  drawStacks(now);
+  drawSparks();
+  drawHud(now);
+  drawPanel(now);
+  if (done) drawWin(now);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawCrt();
+  requestAnimationFrame(loop);
+}
+
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

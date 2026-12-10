@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bubble Swap</title>
+<style>
+  body { margin: 0; background: #1b1f2a; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+  h1 { text-align: center; margin: 20px 0 16px; }
+  #game { display: block; margin: 0 auto; background: #242a38; border-radius: 16px; }
+</style>
+</head>
+<body>
+<h1>Bubble Swap</h1>
+<canvas id="game" width="1000" height="560"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const FLOOR = 390;
+const X0 = 40, X1 = 620, GAP = 12;
+const COLORS = ['#ff5d73', '#ff9f43', '#ffd93d', '#4cd97b', '#33c9dc', '#5b8def', '#c77dff'];
+const BAR_W = (X1 - X0 - 6 * GAP) / 7;
+
+let arr = [1, 2, 3, 4, 5, 6, 7];
+
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const r = Math.floor(Math.random() * (k + 1));
+    const t = a[k]; a[k] = a[r]; a[r] = t;
+  }
+}
+shuffle(arr);
+
+function barX(k) { return X0 + k * (BAR_W + GAP); }
+function barH(v) { return 40 + (v - 1) * (260 / 6); }
+
+function drawBar(k) {
+  const v = arr[k];
+  const h = barH(v);
+  const x = barX(k);
+  ctx.fillStyle = COLORS[v - 1];
+  ctx.fillRect(x, FLOOR - h, BAR_W, h);
+  ctx.fillStyle = '#1b1f2a';
+  ctx.font = 'bold 22px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(String(v), x + BAR_W / 2, FLOOR - 12);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#8a90a0';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(X0, FLOOR);
+  ctx.lineTo(X1, FLOOR);
+  ctx.stroke();
+  for (let k = 0; k < arr.length; k++) drawBar(k);
+  ctx.fillStyle = '#9aa0b0';
+  ctx.font = '14px Arial';
+  ctx.textAlign = 'center';
+  for (let k = 0; k < arr.length; k++) ctx.fillText(String(k), barX(k) + BAR_W / 2, FLOOR + 20);
+}
+
+draw();
+</script>
+</body>
+</html>

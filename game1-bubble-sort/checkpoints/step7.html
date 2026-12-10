@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bubble Swap</title>
+<style>
+  body { margin: 0; background: #1b1f2a; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+  h1 { text-align: center; margin: 20px 0 16px; }
+  #game { display: block; margin: 0 auto; background: #242a38; border-radius: 16px; }
+  #controls { display: flex; justify-content: center; gap: 16px; margin: 16px auto 30px; }
+  button { font-size: 18px; font-weight: bold; padding: 12px 28px; border: 0; border-radius: 10px; color: #1b1f2a; cursor: pointer; }
+  #swapBtn { background: #ff9f43; }
+  #keepBtn { background: #3fcf7a; }
+  #newBtn { background: #8fa3c7; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<h1>Bubble Swap</h1>
+<canvas id="game" width="1000" height="560"></canvas>
+<div id="controls">
+  <button id="swapBtn">Swap</button>
+  <button id="keepBtn">Don't swap</button>
+  <button id="newBtn">New game</button>
+</div>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const swapBtn = document.getElementById('swapBtn');
+const keepBtn = document.getElementById('keepBtn');
+
+const FLOOR = 390;
+const X0 = 40, X1 = 620, GAP = 12;
+const COLORS = ['#ff5d73', '#ff9f43', '#ffd93d', '#4cd97b', '#33c9dc', '#5b8def', '#c77dff'];
+const BAR_W = (X1 - X0 - 6 * GAP) / 7;
+const SLIDE_MS = 300, SHAKE_MS = 500;
+
+let arr = [1, 2, 3, 4, 5, 6, 7];
+let n = 7;
+let i = 0;
+let j = 0;
+let swapped = false;
+let locked = [false, false, false, false, false, false, false];
+let over = false;
+let comparisons = 0;
+let swaps = 0;
+let mistakes = 0;
+let passes = 0;       // passes completed
+let hl = 'if';        // pseudocode line that just ran: 'init' | 'if' | 'swap' | 'break'
+
+let msg = null;       // { text, kind } shown above the bars
+let slides = [];      // { k, dx, t0 }
+let shake = null;     // { a, b, t0 }
+
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const r = Math.floor(Math.random() * (k + 1));
+    const t = a[k]; a[k] = a[r]; a[r] = t;
+  }
+}
+
+function inversions(a) {
+  let c = 0;
+  for (let x = 0; x < a.length; x++)
+    for (let y = x + 1; y < a.length; y++) if (a[x] > a[y]) c++;
+  return c;
+}
+
+function newGame() {
+  do {
+    arr = [1, 2, 3, 4, 5, 6, 7];
+    shuffle(arr);
+  } while (inversions(arr) < 8);   // bubble sort needs exactly this many swaps
+  n = 7;
+  i = 0;
+  j = 0;
+  swapped = false;
+  locked = [false, false, false, false, false, false, false];
+  over = false;
+  comparisons = 0;
+  swaps = 0;
+  mistakes = 0;
+  passes = 0;
+  hl = 'if';
+  msg = null;
+  slides = [];
+  shake = null;
+  swapBtn.disabled = false;
+  keepBtn.disabled = false;
+}
+
+function barX(k) { return X0 + k * (BAR_W + GAP); }
+function barH(v) { return 40 + (v - 1) * (260 / 6); }
+
+function slideOffset(k, now) {
+  let off = 0;
+  for (const s of slides) {
+    if (s.k !== k) continue;
+    const p = Math.min(1, (now - s.t0) / SLIDE_MS);
+    const e = 1 - Math.pow(1 - p, 3);
+    off += s.dx * (1 - e);
+  }
+  return off;
+}
+
+function shakeOffset(k, now) {
+  if (!shake || (k !== shake.a && k !== shake.b)) return 0;
+  const p = (now - shake.t0) / SHAKE_MS;
+  if (p >= 1) return 0;
+  return Math.sin(p * Math.PI * 8) * 8 * (1 - p);
+}
+
+function drawBar(k, now) {
+  const v = arr[k];
+  const h = barH(v);
+  const x = barX(k) + slideOffset(k, now) + shakeOffset(k, now);
+  const hot = !over && !locked[k] && (k === j || k === j + 1);
+  const faded = !hot && !locked[k];
+  const y = FLOOR - h - (hot ? 10 : 0);
+  ctx.globalAlpha = faded ? 0.55 : 1;
+  ctx.fillStyle = COLORS[v - 1];
+  ctx.fillRect(x, y, BAR_W, h);
+  if (hot) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, BAR_W, h);
+  }
+  ctx.fillStyle = '#1b1f2a';
+  ctx.font = 'bold 22px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(String(v), x + BAR_W / 2, FLOOR - 12 - (hot ? 10 : 0));
+  if (locked[k]) drawLock(x + BAR_W / 2, y + 8);
+  ctx.globalAlpha = 1;
+}
+
+function drawLock(cx, top) {
+  // small padlock: shackle on top of a body
+  ctx.strokeStyle = '#1b1f2a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, top + 5, 4.5, Math.PI, 0);
+  ctx.lineTo(cx + 4.5, top + 7);
+  ctx.moveTo(cx - 4.5, top + 5);
+  ctx.lineTo(cx - 4.5, top + 7);
+  ctx.stroke();
+  ctx.fillStyle = '#1b1f2a';
+  ctx.fillRect(cx - 7, top + 7, 14, 10);
+}
+
+function drawSortedArea() {
+  let first = -1;
+  for (let k = 0; k < arr.length; k++) if (locked[k]) { first = k; break; }
+  if (first < 0) return;
+  ctx.fillStyle = 'rgba(120, 200, 255, 0.28)';
+  ctx.fillRect(barX(first) - GAP / 2, 70, X1 - barX(first) + GAP / 2 + 6, FLOOR + 34 - 70);
+}
+
+function drawPointer() {
+  if (over) return;
+  const cx = barX(j) + BAR_W + GAP / 2;
+  const tip = FLOOR + 30;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(cx, tip);
+  ctx.lineTo(cx - 11, tip + 20);
+  ctx.lineTo(cx + 11, tip + 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = '15px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('j = ' + j, barX(j) + BAR_W / 2, FLOOR + 80);
+  ctx.fillText('j+1 = ' + (j + 1), barX(j + 1) + BAR_W / 2, FLOOR + 80);
+}
+
+function drawMessage() {
+  if (!msg) return;
+  ctx.fillStyle = msg.kind === 'error' ? '#ff5d5d' : '#7fd0ff';
+  ctx.font = 'bold 18px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(msg.text, (X0 + X1) / 2, 45);
+}
+
+const PANEL = { x: 650, y: 24, w: 330, h: 512 };
+const MONO = 'Consolas, "Courier New", monospace';
+
+function rrect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+const PSEUDO = [
+  { id: 'for_i', text: 'for i = 0 to n-2:' },
+  { id: 'init', text: '  swapped = false' },
+  { id: 'for_j', text: '  for j = 0 to n-2-i:' },
+  { id: 'if', text: '    if arr[j] > arr[j+1]:' },
+  { id: 'swap', text: '      swap(arr[j], arr[j+1])' },
+  { id: 'set', text: '      swapped = true' },
+  { id: 'break', text: '  if not swapped: break' }
+];
+
+function drawPanel() {
+  ctx.fillStyle = '#151922';
+  rrect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 14);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const lx = PANEL.x + 20, vx = PANEL.x + 150;
+
+  ctx.font = 'bold 15px ' + MONO;
+  ctx.fillStyle = '#7fd0ff';
+  ctx.fillText('VARIABLES', lx, 58);
+  const vars = [
+    ['arr', '[' + arr.join(',') + ']', '#ffffff'],
+    ['n', String(n), '#ffffff'],
+    ['i (pass)', over ? '-' : String(i), '#ffffff'],
+    ['j (pointer)', over ? '-' : String(j), '#ffffff'],
+    ['arr[j]', over ? '-' : String(arr[j]), '#ffffff'],
+    ['arr[j+1]', over ? '-' : String(arr[j + 1]), '#ffffff'],
+    ['swapped', String(swapped), swapped ? '#ff9f43' : '#ffffff']
+  ];
+  ctx.font = '14px ' + MONO;
+  vars.forEach((r, idx) => {
+    const y = 84 + idx * 22;
+    ctx.fillStyle = '#9aa0b0';
+    ctx.fillText(r[0], lx, y);
+    ctx.fillStyle = r[2];
+    ctx.fillText(r[1], vx, y);
+  });
+
+  ctx.font = 'bold 15px ' + MONO;
+  ctx.fillStyle = '#7fd0ff';
+  ctx.fillText('COUNTERS', lx, 262);
+  const cnt = [['comparisons', comparisons], ['swaps', swaps], ['mistakes', mistakes]];
+  ctx.font = '14px ' + MONO;
+  cnt.forEach((r, idx) => {
+    const y = 288 + idx * 22;
+    ctx.fillStyle = '#9aa0b0';
+    ctx.fillText(r[0], lx, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(r[1]), vx, y);
+  });
+
+  ctx.font = 'bold 15px ' + MONO;
+  ctx.fillStyle = '#7fd0ff';
+  ctx.fillText('PSEUDOCODE', lx, 374);
+  ctx.font = '13px ' + MONO;
+  const cw = ctx.measureText('M').width;
+  PSEUDO.forEach((ln, idx) => {
+    const y = 398 + idx * 20;
+    const on = (ln.id === hl);
+    if (on) {
+      ctx.fillStyle = 'rgba(255, 159, 67, 0.25)';
+      ctx.fillRect(PANEL.x + 10, y - 14, PANEL.w - 20, 19);
+    }
+    ctx.fillStyle = on ? '#ff9f43' : '#c9cedb';
+    ctx.fillText(ln.text, lx, y);
+  });
+}
+
+function draw() {
+  const now = performance.now();
+  slides = slides.filter(s => now - s.t0 < SLIDE_MS);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawSortedArea();
+  ctx.strokeStyle = '#8a90a0';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(X0, FLOOR);
+  ctx.lineTo(X1, FLOOR);
+  ctx.stroke();
+  for (let k = 0; k < arr.length; k++) drawBar(k, now);
+  ctx.fillStyle = '#9aa0b0';
+  ctx.font = '14px Arial';
+  ctx.textAlign = 'center';
+  for (let k = 0; k < arr.length; k++) ctx.fillText(String(k), barX(k) + BAR_W / 2, FLOOR + 20);
+  drawPointer();
+  drawMessage();
+  drawPanel();
+  if (over) drawOverlay();
+}
+
+function drawStar(cx, cy, r, on) {
+  ctx.beginPath();
+  for (let p = 0; p < 10; p++) {
+    const rad = (p % 2 === 0) ? r : r * 0.45;
+    const ang = -Math.PI / 2 + p * Math.PI / 5;
+    const px = cx + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad;
+    if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (on) {
+    ctx.fillStyle = '#ffd93d';
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#5a6074';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+}
+
+function drawOverlay() {
+  ctx.fillStyle = 'rgba(20, 24, 34, 0.93)';
+  rrect(OVERLAY.x, OVERLAY.y, OVERLAY.w, OVERLAY.h, 18);
+  ctx.fill();
+  const cx = OVERLAY.x + OVERLAY.w / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd93d';
+  ctx.font = 'bold 48px Arial';
+  ctx.fillText('Sorted!', cx, OVERLAY.y + 66);
+  const stars = mistakes === 0 ? 3 : (mistakes <= 2 ? 2 : 1);
+  for (let s = 0; s < 3; s++) drawStar(cx + (s - 1) * 80, OVERLAY.y + 130, 30, s < stars);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Arial';
+  const lines = ['Passes: ' + passes, 'Comparisons: ' + comparisons, 'Swaps: ' + swaps, 'Mistakes: ' + mistakes];
+  lines.forEach((t, idx) => ctx.fillText(t, cx, OVERLAY.y + 207 + idx * 30));
+}
+
+function lockAll() {
+  for (let k = 0; k < n; k++) locked[k] = true;
+}
+
+function finishGame() {
+  over = true;
+  hl = 'break';
+  swapBtn.disabled = true;
+  keepBtn.disabled = true;
+}
+
+function endPass() {
+  passes++;
+  locked[n - 1 - i] = true;
+  if (!swapped) {
+    // no swaps in this pass: already sorted (early exit)
+    lockAll();
+    finishGame();
+    return;
+  }
+  i = i + 1;
+  if (i >= n - 1) {
+    lockAll();
+    finishGame();
+    return;
+  }
+  j = 0;
+  swapped = false;
+  hl = 'init';
+  msg = { kind: 'info', text: 'Pass ' + (i + 1) + ' begins' };
+}
+
+function answer(playerSwaps) {
+  if (over) return;
+  const mustSwap = arr[j] > arr[j + 1];
+  if (playerSwaps !== mustSwap) {
+    mistakes++;
+    shake = { a: j, b: j + 1, t0: performance.now() };
+    msg = {
+      kind: 'error',
+      text: mustSwap
+        ? arr[j] + ' > ' + arr[j + 1] + ', so bubble sort swaps them.'
+        : arr[j] + ' < ' + arr[j + 1] + ', already in order. Don\'t swap.'
+    };
+    return;
+  }
+  msg = null;
+  comparisons++;
+  hl = mustSwap ? 'swap' : 'if';
+  if (mustSwap) {
+    swaps++;
+    const now = performance.now();
+    const dx = barX(j + 1) - barX(j);
+    const t = arr[j]; arr[j] = arr[j + 1]; arr[j + 1] = t;
+    slides.push({ k: j, dx: dx, t0: now });
+    slides.push({ k: j + 1, dx: -dx, t0: now });
+    swapped = true;
+  }
+  j = j + 1;
+  if (j === n - 1 - i) endPass();
+}
+
+swapBtn.addEventListener('click', () => answer(true));
+keepBtn.addEventListener('click', () => answer(false));
+document.getElementById('newBtn').addEventListener('click', newGame);
+const OVERLAY = { x: 40, y: 70, w: 580, h: 330 };
+canvas.addEventListener('click', (e) => {
+  if (!over) return;
+  const r = canvas.getBoundingClientRect();
+  const px = (e.clientX - r.left) * canvas.width / r.width;
+  const py = (e.clientY - r.top) * canvas.height / r.height;
+  if (px >= OVERLAY.x && px <= OVERLAY.x + OVERLAY.w && py >= OVERLAY.y && py <= OVERLAY.y + OVERLAY.h) newGame();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const key = e.key.toLowerCase();
+  if (key === 's') answer(true);
+  else if (key === 'd') answer(false);
+  else if (key === 'n') newGame();
+});
+
+function frame() {
+  draw();
+  requestAnimationFrame(frame);
+}
+newGame();
+frame();
+</script>
+</body>
+</html>

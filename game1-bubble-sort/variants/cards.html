@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubble Swap · Card Table</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         background:#3b2618 radial-gradient(circle at 50% 40%, #5a3a22, #2a1a10); color:#fbf3e4;
+         font:16px/1.4 Georgia, "Times New Roman", serif; }
+  h1 { margin:0 0 4px; font-size:30px; font-style:italic; letter-spacing:.02em; }
+  .sub { margin:0 0 16px; color:#e4cfae; text-align:center; }
+
+  .stage { width:min(1000px, 96vw); aspect-ratio:1000 / 560; display:flex; gap:1.6%; }
+
+  /* ---------- the felt table ---------- */
+  .table { container-type:inline-size; position:relative; flex:0 0 63%; border-radius:28px; overflow:hidden;
+           background:radial-gradient(ellipse at 50% 45%, #2f8a55, #17532f 75%);
+           box-shadow:inset 0 0 0 10px #6b4423, inset 0 0 0 13px #a8743f, inset 0 0 60px rgba(0,0,0,.45), 0 18px 40px rgba(0,0,0,.5); }
+  .dealer { position:absolute; top:6%; left:50%; transform:translateX(-50%); width:84%; text-align:center;
+            --bg:#fbf3e4; background:var(--bg); color:#3b2618; border-radius:14px; padding:1.4cqw 2cqw; font-size:2.5cqw;
+            box-shadow:0 4px 12px rgba(0,0,0,.3); transition:background .2s; }
+  .dealer::after { content:""; position:absolute; left:50%; bottom:-1.4cqw; border:1.4cqw solid transparent; border-top-color:var(--bg); border-bottom:0; transform:translateX(-50%); }
+  .dealer.good { --bg:#e3f6dc; } .dealer.bad { --bg:#ffd9d2; } .dealer.info { --bg:#fff1c2; }
+
+  .tray { position:absolute; top:31%; bottom:30%; right:3%; border:0.4cqw dashed rgba(255,215,120,.8); border-radius:2cqw;
+          background:rgba(255,215,120,.12); transition:width .5s ease; }
+  .tray span { position:absolute; top:-3.4cqw; right:0; font-size:2.2cqw; color:#ffd778; letter-spacing:.1em; }
+
+  .card { position:absolute; top:34%; width:11%; aspect-ratio:5 / 7; border-radius:1.2cqw; background:#fffdf7;
+          box-shadow:0 0.6cqw 1.2cqw rgba(0,0,0,.35); transition:left .5s cubic-bezier(.5,0,.3,1), box-shadow .2s, opacity .2s;
+          display:flex; align-items:center; justify-content:center; font-family:Georgia, serif; }
+  .card.red { color:#c0262d; } .card.black { color:#1d1d1d; }
+  .card .corner { position:absolute; font-size:2.6cqw; font-weight:700; line-height:1; text-align:center; }
+  .card .tl { top:0.7cqw; left:0.8cqw; } .card .br { bottom:0.7cqw; right:0.8cqw; transform:rotate(180deg); }
+  .card .pips { display:grid; grid-template-columns:repeat(2, 1fr); gap:0.2cqw 0.8cqw; font-size:2cqw; }
+  .card .pips.one { grid-template-columns:1fr; font-size:4.4cqw; }
+  .card.dim { opacity:.72; }
+  .card.active { box-shadow:0 0 0 0.5cqw #ffd778, 0 1.6cqw 2.4cqw rgba(0,0,0,.45); }
+  .card.locked { box-shadow:0 0 0 0.5cqw #e9b949, 0 0 2.4cqw rgba(255,215,120,.7); }
+  .card.locked::after { content:"✓"; position:absolute; top:-1.6cqw; right:-1.4cqw; width:3.4cqw; height:3.4cqw; border-radius:50%;
+                        background:#e9b949; color:#3b2618; font:700 2.2cqw/3.4cqw system-ui, sans-serif; text-align:center; }
+  .card.hop-over  { animation:hopOver .5s cubic-bezier(.5,0,.3,1); z-index:3; }
+  .card.hop-under { animation:hopUnder .5s cubic-bezier(.5,0,.3,1); }
+  .card.shake { animation:shake .45s; box-shadow:0 0 0 0.5cqw #ff5a4e; }
+  .card.nod { animation:nod .35s; }
+  @keyframes hopOver  { 50% { transform:translateY(-75%) rotate(-10deg); } }
+  @keyframes hopUnder { 50% { transform:translateY(12%) scale(.92); } }
+  @keyframes shake { 20%,60% { transform:translateX(-8%) rotate(-3deg); } 40%,80% { transform:translateX(8%) rotate(3deg); } }
+  @keyframes nod { 50% { transform:translateY(-10%); } }
+
+  .chip { position:absolute; top:75%; width:8%; aspect-ratio:1; border-radius:50%; transform:translateX(-50%);
+          background:repeating-conic-gradient(#d8343c 0 30deg, #fbf3e4 30deg 45deg); box-shadow:0 0.6cqw 1cqw rgba(0,0,0,.4);
+          transition:left .45s cubic-bezier(.5,0,.3,1); display:flex; align-items:center; justify-content:center; }
+  .chip b { width:70%; aspect-ratio:1; border-radius:50%; background:#d8343c; border:0.3cqw dashed #fbf3e4;
+            display:flex; align-items:center; justify-content:center; font:700 1.9cqw system-ui, sans-serif; color:#fff; }
+  .chip.j1 { background:repeating-conic-gradient(#2b59c3 0 30deg, #fbf3e4 30deg 45deg); } .chip.j1 b { background:#2b59c3; }
+  .chip small { position:absolute; top:110%; white-space:nowrap; font:700 2cqw ui-monospace, Consolas, monospace; color:#fbf3e4; }
+  .idx { position:absolute; top:63%; width:11%; text-align:center; font:1.8cqw ui-monospace, Consolas, monospace; color:rgba(255,255,255,.5); }
+
+  .win { position:absolute; inset:24% 8%; background:rgba(23,40,28,.92); border:0.4cqw solid #e9b949; border-radius:2.4cqw;
+         display:none; flex-direction:column; align-items:center; justify-content:center; gap:1.2cqw; z-index:10; text-align:center; cursor:pointer; }
+  .win.show { display:flex; animation:pop .4s; }
+  .win h2 { margin:0; font-size:5.4cqw; font-style:italic; color:#ffd778; }
+  .win .stars { font-size:5.6cqw; color:#ffd778; letter-spacing:.2em; }
+  .win p { margin:0; font-size:2.6cqw; }
+  @keyframes pop { from { transform:scale(.7); opacity:0; } }
+  .confetti { position:absolute; top:-8%; font-size:3cqw; pointer-events:none; animation:fall linear forwards; z-index:11; }
+  @keyframes fall { to { transform:translateY(120cqw) rotate(720deg); } }
+
+  /* ---------- sticky note + index card ---------- */
+  .side { flex:1; container-type:inline-size; display:flex; flex-direction:column; gap:3%; }
+  .note { background:#ffe873; color:#3b2c00; padding:5cqw 6cqw; transform:rotate(-1.6deg); box-shadow:0 10px 20px rgba(0,0,0,.35);
+          font-family:"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size:4.6cqw; position:relative; }
+  .note::before { content:""; position:absolute; top:-3cqw; left:40%; width:24%; height:6cqw; background:rgba(255,255,255,.55); transform:rotate(3deg); }
+  .note h3 { margin:0 0 2cqw; font-size:5cqw; text-decoration:underline; }
+  .note table { border-collapse:collapse; width:100%; }
+  .note td { padding:0.4cqw 0; } .note td:last-child { text-align:right; font-weight:700; }
+  .note .hot { color:#c0262d; }
+  .note hr { border:0; border-top:0.5cqw dashed rgba(59,44,0,.35); margin:2cqw 0; }
+  .code { flex:1; background:#fffdf7 repeating-linear-gradient(transparent 0 5.6cqw, #c9dcf0 5.6cqw 5.9cqw); color:#2a2a2a;
+          border-radius:4px; padding:3.4cqw 5cqw; transform:rotate(.8deg); box-shadow:0 10px 20px rgba(0,0,0,.35);
+          font:3.6cqw/5.9cqw ui-monospace, Consolas, monospace; white-space:pre; overflow:hidden; }
+  .code div { padding:0 1cqw; border-radius:4px; transition:background .3s; }
+  .code div.on { background:rgba(255,226,60,.75); }
+
+  .controls { display:flex; gap:14px; margin-top:18px; }
+  button { font:700 17px Georgia, serif; padding:12px 26px; border-radius:999px; cursor:pointer; color:#3b2618;
+           border:4px dashed rgba(59,38,24,.35); box-shadow:0 5px 0 rgba(0,0,0,.35); }
+  button:active:not(:disabled) { transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
+  #swapBtn { background:#ffd778; } #keepBtn { background:#bfe8b1; } #newBtn { background:#e4cfae; }
+  button:disabled { opacity:.4; cursor:default; }
+  kbd { font:12px ui-monospace, Consolas, monospace; background:rgba(0,0,0,.12); border-radius:4px; padding:1px 5px; margin-left:6px; }
+</style>
+</head>
+<body>
+<h1>Bubble Swap · Card Table</h1>
+<p class="sub">The dealer wants the cards in order, A to 7. Look at the two chipped cards:<br>is the left card higher? <b>Swap</b>. Otherwise <b>Don't swap</b>.</p>
+
+<div class="stage">
+  <div class="table" id="table">
+    <div class="dealer" id="dealer">🎩 Shall we?</div>
+    <div class="tray" id="tray"><span>SORTED</span></div>
+    <div class="chip" id="chipJ"><b>j</b><small></small></div>
+    <div class="chip j1" id="chipJ1"><b>j+1</b><small></small></div>
+    <div class="win" id="win">
+      <h2>Sorted!</h2>
+      <div class="stars" id="stars"></div>
+      <p id="winStats"></p>
+      <p style="opacity:.7">Click or press N to deal again</p>
+    </div>
+  </div>
+  <div class="side">
+    <div class="note">
+      <h3>Variables</h3>
+      <table>
+        <tr><td>arr</td><td id="v-arr"></td></tr>
+        <tr><td>i (pass)</td><td id="v-i"></td></tr>
+        <tr><td>j (pointer)</td><td id="v-j"></td></tr>
+        <tr><td>arr[j] / arr[j+1]</td><td id="v-pair"></td></tr>
+        <tr><td>swapped</td><td id="v-swapped"></td></tr>
+      </table>
+      <hr>
+      <table>
+        <tr><td>comparisons</td><td id="v-cmp"></td></tr>
+        <tr><td>swaps</td><td id="v-swp"></td></tr>
+        <tr><td>mistakes</td><td id="v-err"></td></tr>
+      </table>
+    </div>
+    <div class="code" id="code"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="swapBtn">Swap<kbd>S</kbd></button>
+  <button id="keepBtn">Don't swap<kbd>D</kbd></button>
+  <button id="newBtn">Deal again<kbd>N</kbd></button>
+</div>
+
+<script>
+// ===================================================================
+// Bubble sort logic (identical in every version of the game)
+// ===================================================================
+const N = 7;
+let arr, i, j, swapped, comparisons, swaps, mistakes, passes, sortedFrom, done;
+
+function inversions(a) {
+  let n = 0;
+  for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) if (a[x] > a[y]) n++;
+  return n;
+}
+
+function resetSort() {
+  do { arr = Array.from({ length: N }, (_, k) => k + 1).sort(() => Math.random() - 0.5); }
+  while (inversions(arr) < 8);
+  i = 0; j = 0; swapped = false;
+  comparisons = 0; swaps = 0; mistakes = 0; passes = 0;
+  sortedFrom = N; done = false;
+}
+
+// One decision by the player. Returns what happened so the view can animate it.
+function step(playerSwaps) {
+  if (done) return null;
+  const left = arr[j], right = arr[j + 1], shouldSwap = left > right;
+  if (playerSwaps !== shouldSwap) { mistakes++; return { type: 'wrong', j, left, right, shouldSwap }; }
+
+  comparisons++;
+  const ev = { type: shouldSwap ? 'swap' : 'keep', j, left, right };
+  if (shouldSwap) { [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; swaps++; swapped = true; }
+  j++;
+  if (j > N - 2 - i) {                       // end of this pass
+    passes = i + 1;
+    sortedFrom = N - 1 - i;
+    ev.passEnd = true;
+    if (!swapped) { done = true; sortedFrom = 0; ev.finished = 'early'; }
+    else {
+      i++;
+      if (i > N - 2) { done = true; sortedFrom = 0; ev.finished = 'all'; }
+      else { j = 0; swapped = false; }
+    }
+  }
+  return ev;
+}
+
+const CODE = [
+  'for i = 0 to n-2:',
+  '  swapped = false',
+  '  for j = 0 to n-2-i:',
+  '    if arr[j] > arr[j+1]:',
+  '      swap(arr[j], arr[j+1])',
+  '      swapped = true',
+  '  if not swapped: break',
+];
+
+// ===================================================================
+// Card table view (HTML elements + CSS animations, no canvas)
+// ===================================================================
+const $ = id => document.getElementById(id);
+const table = $('table');
+const SUITS = ['♠', '♥', '♣', '♦'];
+const RANK = v => (v === 1 ? 'A' : String(v));
+const slotLeft = k => 4 + k * 13.5;                     // % of the table width
+let cards = [], line = 3, message = '';
+
+CODE.forEach(src => { const d = document.createElement('div'); d.textContent = src; $('code').appendChild(d); });
+const idxEls = [...Array(N).keys()].map(k => {
+  const d = document.createElement('div'); d.className = 'idx'; d.style.left = slotLeft(k) + '%'; d.textContent = `[${k}]`;
+  table.appendChild(d); return d;
+});
+
+function makeCard(v) {
+  const suit = SUITS[(v - 1) % 4], red = suit === '♥' || suit === '♦';
+  const el = document.createElement('div');
+  el.className = `card ${red ? 'red' : 'black'}`;
+  el.innerHTML = `<div class="corner tl">${RANK(v)}<br>${suit}</div>
+                  <div class="pips ${v === 1 ? 'one' : ''}">${suit.repeat(v).split('').map(s => `<span>${s}</span>`).join('')}</div>
+                  <div class="corner br">${RANK(v)}<br>${suit}</div>`;
+  table.appendChild(el);
+  return { value: v, el };
+}
+
+function newGame() {
+  resetSort();
+  cards.forEach(c => c.el.remove());
+  document.querySelectorAll('.confetti').forEach(c => c.remove());
+  cards = arr.map(makeCard);
+  $('win').classList.remove('show');
+  say('🎩 Pass 1. Compare the two cards with chips under them.', 'info');
+  line = 3;
+  render();
+}
+
+function animate(el, cls) {                              // restart a CSS animation class
+  el.classList.remove('hop-over', 'hop-under', 'shake', 'nod');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+}
+
+function decide(playerSwaps) {
+  const ev = step(playerSwaps);
+  if (!ev) return;
+  const a = cards[ev.j], b = cards[ev.j + 1];
+  const L = RANK(ev.left), R = RANK(ev.right);
+
+  if (ev.type === 'wrong') {
+    animate(a.el, 'shake'); animate(b.el, 'shake');
+    say(ev.shouldSwap ? `🎩 Careful: ${L} is higher than ${R}. Those must swap.` : `🎩 Not so fast: ${L} is lower than ${R}. Leave them.`, 'bad');
+    line = 3;
+    render();
+    return;
+  }
+
+  if (ev.type === 'swap') {
+    [cards[ev.j], cards[ev.j + 1]] = [b, a];
+    animate(a.el, 'hop-over'); animate(b.el, 'hop-under');
+    say(`🎩 ${L} > ${R}, swapped. swapped = true`, 'good');
+    line = 4;
+  } else {
+    animate(a.el, 'nod'); animate(b.el, 'nod');
+    say(`🎩 ${L} < ${R}, already in order.`, 'good');
+    line = 3;
+  }
+
+  if (ev.passEnd) {
+    if (ev.finished) {
+      say(ev.finished === 'early' ? `🎩 No swaps in pass ${passes}, so we're sorted. break!` : '🎩 Every pass done. Sorted!', 'info');
+      line = 6;
+      setTimeout(showWin, 550);
+    } else {
+      say(`🎩 Pass ${passes} done: ${RANK(arr[sortedFrom])} is locked. Pass ${passes + 1}!`, 'info');
+      line = 1;
+    }
+  }
+  render();
+}
+
+function say(t, mood) { message = t; $('dealer').textContent = t; $('dealer').className = `dealer ${mood}`; }
+
+function render() {
+  cards.forEach((c, k) => {
+    c.el.style.left = slotLeft(k) + '%';
+    const active = !done && (k === j || k === j + 1), locked = k >= sortedFrom;
+    c.el.classList.toggle('active', active);
+    c.el.classList.toggle('locked', locked);
+    c.el.classList.toggle('dim', !active && !locked && !done);
+  });
+  // chips sit under the centre of card j and card j+1
+  const centre = k => slotLeft(k) + 5.5 + '%';
+  $('chipJ').style.left = centre(done ? 0 : j);
+  $('chipJ1').style.left = centre(done ? 1 : j + 1);
+  $('chipJ').style.opacity = $('chipJ1').style.opacity = done ? 0 : 1;
+  $('chipJ').querySelector('small').textContent = `j = ${j}`;
+  $('chipJ1').querySelector('small').textContent = `j+1 = ${j + 1}`;
+  $('tray').style.width = sortedFrom >= N ? '0' : (96 - slotLeft(sortedFrom) + 1.5) + '%';
+  $('tray').style.opacity = sortedFrom >= N ? 0 : 1;
+
+  $('v-arr').textContent = `[${arr.map(RANK).join(',')}]`;
+  $('v-i').textContent = done ? '–' : i;
+  $('v-j').textContent = done ? '–' : j;
+  $('v-pair').textContent = done ? '–' : `${RANK(arr[j])} / ${RANK(arr[j + 1])}`;
+  $('v-swapped').textContent = swapped;
+  $('v-swapped').className = swapped ? 'hot' : '';
+  $('v-cmp').textContent = comparisons;
+  $('v-swp').textContent = swaps;
+  $('v-err').textContent = mistakes;
+  $('v-err').className = mistakes ? 'hot' : '';
+  [...$('code').children].forEach((d, k) => d.classList.toggle('on', k === line));
+  $('swapBtn').disabled = $('keepBtn').disabled = done;
+}
+
+function showWin() {
+  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('winStats').textContent = `${passes} passes · ${comparisons} comparisons · ${swaps} swaps · ${mistakes} mistakes`;
+  $('win').classList.add('show');
+  for (let k = 0; k < 36; k++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.textContent = SUITS[k % 4];
+    c.style.left = Math.random() * 100 + '%';
+    c.style.color = k % 2 ? '#ffd778' : '#ff6b6b';
+    c.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';
+    c.style.animationDelay = Math.random() * 0.6 + 's';
+    table.appendChild(c);
+  }
+}
+
+$('swapBtn').onclick = () => decide(true);
+$('keepBtn').onclick = () => decide(false);
+$('newBtn').onclick = newGame;
+$('win').onclick = newGame;
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 's') decide(true); else if (k === 'd') decide(false); else if (k === 'n') newGame();
+});
+
+newGame();
+</script>
+</body>
+</html>

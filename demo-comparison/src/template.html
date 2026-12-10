@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same robot, three ways</title>
+<style>
+  :root { --bg:#f4f2ee; --ink:#1d2327; --muted:#5f676d; --line:#dcd8d0; --card:#ffffff; --accent:#1f8f88; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { max-width:1240px; margin:0 auto; padding:32px 24px 8px; }
+  h1 { font-size:28px; margin:0 0 6px; letter-spacing:-0.01em; }
+  header p { margin:0; color:var(--muted); max-width:760px; }
+  #grid { max-width:1240px; margin:20px auto 40px; padding:0 24px; display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .view { position:relative; aspect-ratio:1/1; cursor:grab; touch-action:none; }
+  .view:active { cursor:grabbing; }
+  .view canvas { display:block; width:100%; height:100%; }
+  .tag { position:absolute; top:12px; left:12px; background:rgba(255,255,255,.9); border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600; }
+  .stats { position:absolute; bottom:10px; right:12px; font:12px ui-monospace, Consolas, monospace; color:var(--muted); background:rgba(255,255,255,.85); padding:2px 8px; border-radius:6px; }
+  .body { padding:14px 16px 18px; border-top:1px solid var(--line); flex:1; }
+  .body h2 { font-size:16px; margin:0 0 8px; }
+  .prompt { font:12.5px/1.45 ui-monospace, Consolas, monospace; background:#f6f5f2; border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:6px; padding:8px 10px; margin:0 0 10px; white-space:pre-wrap; }
+  ul { margin:0; padding-left:18px; }
+  li { margin:2px 0; }
+  .plus::marker { content:"+  "; color:#1a7f4b; font-weight:700; }
+  .minus::marker { content:"−  "; color:#b23b2b; font-weight:700; }
+  footer { max-width:1240px; margin:0 auto 40px; padding:0 24px; color:var(--muted); font-size:13px; }
+  @media (max-width: 900px) { #grid { grid-template-columns:1fr; } }
+</style>
+
+</head>
+<body>
+<header>
+  <h1>Same robot, three ways</h1>
+  <p>All three render in the same Three.js scene with the same lights and camera. Drag any panel to orbit all three together.</p>
+</header>
+
+<main id="grid">
+  <section class="card">
+    <div class="view" data-i="0"><span class="tag">A · Vague prompt</span><span class="stats"></span></div>
+    <div class="body">
+      <h2>Code only, vague prompt</h2>
+      <p class="prompt">make a robot in three.js</p>
+      <ul>
+        <li class="plus">Instant, about 30 lines</li>
+        <li class="minus">Grey boxes, flat lighting, no character</li>
+        <li class="minus">Every team gets a different, random robot</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="view" data-i="1"><span class="tag">B · Specific prompt</span><span class="stats"></span></div>
+    <div class="body">
+      <h2>Code only, specific prompt</h2>
+      <p class="prompt">Robot 2.1 m tall, origin at feet, facing +Z. Teal body 0.78×0.62×0.56 with 0.16 rounded edges, cream head, dark glossy visor, glowing cyan eyes and chest bars, orange feet/hands/ears, steel limbs. MeshStandardMaterial. Head bobs 3 cm every second.</p>
+      <ul>
+        <li class="plus">Close to C, with no extra tools</li>
+        <li class="plus">Shows how much specificity improves the result</li>
+        <li class="minus">No cut-in details: the screen and vents can't be recessed</li>
+        <li class="minus">~70 lines that live inside one game's code</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="view" data-i="2"><span class="tag">C · Blender asset (.glb)</span><span class="stats"></span></div>
+    <div class="body">
+      <h2>Blender, scripted by the AI</h2>
+      <p class="prompt">const robot = await new GLTFLoader().loadAsync('robot.glb');</p>
+      <ul>
+        <li class="plus">Boolean cuts: recessed chest screen and side vents</li>
+        <li class="plus">Animation ("Idle") ships inside the file</li>
+        <li class="plus">One shared file, so all 10 teams' games match</li>
+        <li class="plus">Game code stays short, and so do the prompts</li>
+        <li class="minus">Needs Blender to make and a local server to load</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  C was generated headless with <code>blender --background --python make_robot.py</code>. Nobody opened the Blender interface.
+</footer>
+
+<script>/*BUNDLE*/</script>
+</body>
+</html>
+

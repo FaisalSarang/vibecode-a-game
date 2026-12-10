@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubble Swap</title>
+<style>
+  :root { --bg:#1b1f2a; --panel:#242a38; --ink:#eef1f6; --muted:#9aa3b5; --accent:#ffb84d; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         background:var(--bg); color:var(--ink); font:16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { margin:0 0 4px; font-size:28px; letter-spacing:.02em; }
+  .sub { margin:0 0 16px; color:var(--muted); text-align:center; }
+  canvas { width:min(1000px, 96vw); aspect-ratio: 1000 / 560; background:var(--panel); border-radius:14px; display:block; }
+  .controls { display:flex; gap:12px; margin-top:16px; }
+  button { font:600 18px system-ui, sans-serif; padding:12px 26px; border-radius:10px; border:0; cursor:pointer; color:#1b1f2a; }
+  #swapBtn { background:var(--accent); }
+  #keepBtn { background:#7fd1ae; }
+  #newBtn  { background:#3a4256; color:var(--ink); }
+  button:disabled { opacity:.4; cursor:default; }
+  kbd { font:12px ui-monospace, Consolas, monospace; background:rgba(0,0,0,.15); border-radius:4px; padding:1px 5px; margin-left:6px; }
+</style>
+</head>
+<body>
+<h1>Bubble Swap</h1>
+<p class="sub">You are the bubble sort. Look at the two columns under the pointer:<br>if the left one is bigger, <b>Swap</b>; otherwise <b>Don't swap</b>.</p>
+<canvas id="game"></canvas>
+<div class="controls">
+  <button id="swapBtn">Swap<kbd>S</kbd></button>
+  <button id="keepBtn">Don't swap<kbd>D</kbd></button>
+  <button id="newBtn">New game<kbd>N</kbd></button>
+</div>
+
+<script>
+// ---------------------------------------------------------------- setup
+const W = 1000, H = 560;                // logical canvas size; everything is drawn in these units
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * dpr;
+canvas.height = H * dpr;
+ctx.scale(dpr, dpr);
+
+const N = 7;                            // number of columns
+const COLORS = ['#ff6b6b', '#ff9f43', '#feca57', '#1dd1a1', '#48dbfb', '#5f8bff', '#a77bff'];
+const AREA_L = 40, AREA_R = 620;        // bar area (left part of the canvas)
+const PANEL_X = 650;                    // variables + pseudocode panel (right part)
+const GAP = 12, FLOOR = 390, TOP = 90;
+const colW = (AREA_R - AREA_L - GAP * (N - 1)) / N;
+
+const CODE = [
+  'for i = 0 to n-2:',
+  '  swapped = false',
+  '  for j = 0 to n-2-i:',
+  '    if arr[j] > arr[j+1]:',
+  '      swap(arr[j], arr[j+1])',
+  '      swapped = true',
+  '  if not swapped: break',
+];
+
+// ---------------------------------------------------------------- algorithm state
+// These are exactly the variables of bubble sort, plus a few counters for the game.
+let arr;            // the array being sorted
+let i, j;           // i = current pass, j = pointer (compares arr[j] and arr[j+1])
+let swapped;        // did this pass make any swap?
+let comparisons, swaps, mistakes, passes;
+let sortedFrom;     // every index >= sortedFrom is locked in its final place
+let done;
+let bars;           // visual columns: { value, x, shake }
+let line, lineTime; // highlighted pseudocode line
+let message, messageTime, messageColor;
+
+function newGame() {
+  do {
+    arr = Array.from({ length: N }, (_, k) => k + 1).sort(() => Math.random() - 0.5);
+  } while (inversions(arr) < 8);       // avoid puzzles that are almost sorted already
+
+  bars = arr.map((v, k) => ({ value: v, x: slotX(k), shake: 0 }));
+  i = 0; j = 0; swapped = false;
+  comparisons = 0; swaps = 0; mistakes = 0; passes = 0;
+  sortedFrom = N;
+  done = false;
+  highlight(3);
+  say('Pass 1 begins. Compare the two columns under the pointer.', '#9aa3b5');
+  updateButtons();
+}
+
+function inversions(a) {
+  let n = 0;
+  for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) if (a[x] > a[y]) n++;
+  return n;
+}
+
+// ---------------------------------------------------------------- one bubble sort step
+function decide(playerSwaps) {
+  if (done) return;
+  const left = arr[j], right = arr[j + 1];
+  const shouldSwap = left > right;
+
+  if (playerSwaps !== shouldSwap) {
+    mistakes++;
+    bars[j].shake = bars[j + 1].shake = 1;
+    say(shouldSwap
+      ? `${left} > ${right}, so bubble sort swaps them.`
+      : `${left} < ${right}, they are already in order. Don't swap.`, '#ff6b6b');
+    return;                             // the player must try again
+  }
+
+  comparisons++;
+  if (shouldSwap) {
+    [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+    [bars[j], bars[j + 1]] = [bars[j + 1], bars[j]];
+    swaps++;
+    swapped = true;
+    highlight(4);
+    say(`${left} > ${right}: swapped. swapped = true`, '#ffb84d');
+  } else {
+    highlight(3);
+    say(`${left} < ${right}: already in order.`, '#7fd1ae');
+  }
+
+  j++;
+  if (j > N - 2 - i) endOfPass();
+  updateButtons();
+}
+
+function endOfPass() {
+  passes = i + 1;
+  sortedFrom = N - 1 - i;               // the biggest remaining value has bubbled to the end
+  if (!swapped) {
+    sortedFrom = 0;
+    finish(`No swaps in pass ${i + 1}, so the array is sorted. break!`);
+    return;
+  }
+  i++;
+  if (i > N - 2) { sortedFrom = 0; finish('Every pass is done. The array is sorted!'); return; }
+  j = 0;
+  swapped = false;
+  highlight(1);
+  say(`Pass ${i} done: ${arr[sortedFrom]} is locked in place. Pass ${i + 1} begins.`, '#48dbfb');
+}
+
+function finish(text) {
+  done = true;
+  highlight(6);
+  say(text, '#48dbfb');
+}
+
+// ---------------------------------------------------------------- helpers
+function slotX(k) { return AREA_L + k * (colW + GAP); }
+function barHeight(v) { return 40 + (v - 1) * ((FLOOR - TOP - 40) / (N - 1)); }
+function say(text, color) { message = text; messageColor = color; messageTime = performance.now(); }
+function highlight(n) { line = n; lineTime = performance.now(); }
+function updateButtons() {
+  document.getElementById('swapBtn').disabled = done;
+  document.getElementById('keepBtn').disabled = done;
+}
+
+// ---------------------------------------------------------------- input
+document.getElementById('swapBtn').onclick = () => decide(true);
+document.getElementById('keepBtn').onclick = () => decide(false);
+document.getElementById('newBtn').onclick = newGame;
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 's') decide(true);
+  else if (k === 'd') decide(false);
+  else if (k === 'n') newGame();
+});
+canvas.addEventListener('click', () => { if (done) newGame(); });
+
+// ---------------------------------------------------------------- drawing
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function text(str, x, y, font, color, align = 'left') {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(str, x, y);
+}
+
+function drawBars(now) {
+  // sorted region background
+  if (sortedFrom < N) {
+    const sx = slotX(sortedFrom) - GAP / 2;
+    ctx.fillStyle = 'rgba(72, 219, 251, 0.08)';
+    roundRect(sx, TOP - 30, AREA_R + GAP / 2 - sx, FLOOR - TOP + 34, 10);
+    ctx.fill();
+    text('sorted', sx + 8, TOP - 12, '600 14px system-ui, sans-serif', '#48dbfb');
+  }
+
+  ctx.fillStyle = '#3a4256';
+  ctx.fillRect(AREA_L - 10, FLOOR + 2, AREA_R - AREA_L + 20, 4);
+
+  bars.forEach((b, k) => {
+    b.x += (slotX(k) - b.x) * 0.2;      // slide towards its slot
+    let dx = 0;
+    if (b.shake > 0) { dx = Math.sin(now / 25) * 7 * b.shake; b.shake = Math.max(0, b.shake - 0.035); }
+
+    const h = barHeight(b.value);
+    const active = !done && (k === j || k === j + 1);
+    const locked = k >= sortedFrom;
+    const lift = active ? 10 : 0;
+
+    ctx.globalAlpha = locked || active || done ? 1 : 0.55;
+    ctx.fillStyle = COLORS[b.value - 1];
+    roundRect(b.x + dx, FLOOR - h - lift, colW, h, 10);
+    ctx.fill();
+    if (active) { ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    text(b.value, b.x + dx + colW / 2, FLOOR - 16 - lift, '700 24px system-ui, sans-serif', '#1b1f2a', 'center');
+    if (locked && !done) text('🔒', b.x + colW / 2, FLOOR - h + 26, '16px system-ui, sans-serif', '#fff', 'center');
+
+    // index under each column
+    text(k, slotX(k) + colW / 2, FLOOR + 26, '14px ui-monospace, Consolas, monospace', '#6c7690', 'center');
+  });
+
+  // the pointer: an arrow under arr[j] and arr[j+1]
+  if (!done) {
+    const px = slotX(j) + colW + GAP / 2;  // centre between the two columns
+    const bob = Math.sin(now / 250) * 3;
+    const y = FLOOR + 40 + bob;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px - 12, y + 16); ctx.lineTo(px + 12, y + 16); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(slotX(j) + 6, y + 24); ctx.lineTo(slotX(j + 1) + colW - 6, y + 24);
+    ctx.stroke();
+    text(`j = ${j}`, slotX(j) + colW / 2, y + 44, '600 16px ui-monospace, Consolas, monospace', '#fff', 'center');
+    text(`j+1 = ${j + 1}`, slotX(j + 1) + colW / 2, y + 44, '600 16px ui-monospace, Consolas, monospace', '#fff', 'center');
+  }
+}
+
+function drawPanel(now) {
+  const x = PANEL_X, mono = 'ui-monospace, Consolas, monospace';
+  ctx.fillStyle = '#1e2330';
+  roundRect(x, 20, W - x - 20, H - 40, 12);
+  ctx.fill();
+
+  text('VARIABLES', x + 20, 52, '700 13px system-ui, sans-serif', '#6c7690');
+  const vars = [
+    ['arr', `[${arr.join(', ')}]`],
+    ['n', N],
+    ['i  (pass)', done ? '-' : i],
+    ['j  (pointer)', done ? '-' : j],
+    ['arr[j]', done ? '-' : arr[j]],
+    ['arr[j+1]', done ? '-' : arr[j + 1]],
+    ['swapped', swapped],
+  ];
+  vars.forEach(([name, val], k) => {
+    const y = 80 + k * 24;
+    text(name, x + 20, y, `15px ${mono}`, '#9aa3b5');
+    const color = name === 'swapped' ? (swapped ? '#ffb84d' : '#eef1f6') : '#eef1f6';
+    text(String(val), x + 140, y, `600 15px ${mono}`, color);
+  });
+
+  text('COUNTERS', x + 20, 268, '700 13px system-ui, sans-serif', '#6c7690');
+  [['comparisons', comparisons], ['swaps', swaps], ['mistakes', mistakes]].forEach(([name, val], k) => {
+    const y = 294 + k * 24;
+    text(name, x + 20, y, `15px ${mono}`, '#9aa3b5');
+    text(String(val), x + 140, y, `600 15px ${mono}`, name === 'mistakes' && val ? '#ff6b6b' : '#eef1f6');
+  });
+
+  text('PSEUDOCODE', x + 20, 384, '700 13px system-ui, sans-serif', '#6c7690');
+  const pulse = Math.max(0, 1 - (now - lineTime) / 600);
+  CODE.forEach((src, k) => {
+    const y = 408 + k * 20;
+    if (k === line) {
+      ctx.fillStyle = `rgba(255, 184, 77, ${0.18 + 0.25 * pulse})`;
+      ctx.fillRect(x + 12, y - 14, W - x - 52, 19);
+    }
+    text(src, x + 20, y, `13px ${mono}`, k === line ? '#ffb84d' : '#c3cad8');
+  });
+}
+
+function drawMessage(now) {
+  const age = (now - messageTime) / 3000;
+  if (!message || age > 1) return;
+  ctx.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
+  text(message, (AREA_L + AREA_R) / 2, 50, '600 18px system-ui, sans-serif', messageColor, 'center');
+  ctx.globalAlpha = 1;
+}
+
+function drawWin() {
+  ctx.fillStyle = 'rgba(20, 24, 33, 0.85)';
+  roundRect(AREA_L - 10, 110, AREA_R - AREA_L + 20, 230, 14);
+  ctx.fill();
+  const cx = (AREA_L + AREA_R) / 2;
+  text('Sorted!', cx, 165, '700 40px system-ui, sans-serif', '#eef1f6', 'center');
+  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  text('★'.repeat(stars) + '☆'.repeat(3 - stars), cx, 220, '44px system-ui, sans-serif', '#ffb84d', 'center');
+  text(`${passes} passes · ${comparisons} comparisons · ${swaps} swaps · ${mistakes} mistakes`, cx, 268, '18px system-ui, sans-serif', '#eef1f6', 'center');
+  text('Click or press N to play again', cx, 310, '16px system-ui, sans-serif', '#9aa3b5', 'center');
+}
+
+function loop(now) {
+  ctx.clearRect(0, 0, W, H);
+  drawBars(now);
+  drawPanel(now);
+  drawMessage(now);
+  if (done) drawWin();
+  requestAnimationFrame(loop);
+}
+
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubble Swap · Ocean</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         background:linear-gradient(#04293f, #021622); color:#e6f7ff; font:16px/1.4 "Trebuchet MS", system-ui, sans-serif; }
+  h1 { margin:0 0 4px; font-size:30px; letter-spacing:.04em; color:#9ff3ff; text-shadow:0 0 18px rgba(80,220,255,.5); }
+  .sub { margin:0 0 16px; color:#8fc4d8; text-align:center; }
+  canvas { width:min(1000px, 96vw); aspect-ratio:1000 / 560; border-radius:22px; display:block;
+           box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(150,230,255,.15); }
+  .controls { display:flex; gap:14px; margin-top:18px; }
+  button { font:700 18px "Trebuchet MS", system-ui, sans-serif; padding:12px 28px; border-radius:999px; border:2px solid rgba(255,255,255,.35);
+           cursor:pointer; color:#04293f; transition:transform .12s, box-shadow .12s; }
+  button:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.35); }
+  button:active:not(:disabled) { transform:translateY(1px) scale(.98); }
+  #swapBtn { background:#ffd166; }
+  #keepBtn { background:#7ef0d0; }
+  #newBtn  { background:rgba(255,255,255,.12); color:#e6f7ff; }
+  button:disabled { opacity:.35; cursor:default; }
+  kbd { font:12px ui-monospace, Consolas, monospace; background:rgba(0,0,0,.15); border-radius:4px; padding:1px 5px; margin-left:6px; }
+</style>
+</head>
+<body>
+<h1>🫧 Bubble Swap: Ocean</h1>
+<p class="sub">Help the fish sort the bubbles from smallest to biggest.<br>Is the left bubble bigger? <b>Swap</b>. Otherwise <b>Don't swap</b>.</p>
+<canvas id="game"></canvas>
+<div class="controls">
+  <button id="swapBtn">Swap<kbd>S</kbd></button>
+  <button id="keepBtn">Don't swap<kbd>D</kbd></button>
+  <button id="newBtn">New game<kbd>N</kbd></button>
+</div>
+
+<script>
+// ===================================================================
+// Bubble sort logic (identical in every version of the game)
+// ===================================================================
+const N = 7;
+let arr, i, j, swapped, comparisons, swaps, mistakes, passes, sortedFrom, done;
+
+function inversions(a) {
+  let n = 0;
+  for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) if (a[x] > a[y]) n++;
+  return n;
+}
+
+function resetSort() {
+  do { arr = Array.from({ length: N }, (_, k) => k + 1).sort(() => Math.random() - 0.5); }
+  while (inversions(arr) < 8);
+  i = 0; j = 0; swapped = false;
+  comparisons = 0; swaps = 0; mistakes = 0; passes = 0;
+  sortedFrom = N; done = false;
+}
+
+// One decision by the player. Returns what happened so the view can animate it.
+function step(playerSwaps) {
+  if (done) return null;
+  const left = arr[j], right = arr[j + 1], shouldSwap = left > right;
+  if (playerSwaps !== shouldSwap) { mistakes++; return { type: 'wrong', j, left, right, shouldSwap }; }
+
+  comparisons++;
+  const ev = { type: shouldSwap ? 'swap' : 'keep', j, left, right };
+  if (shouldSwap) { [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]]; swaps++; swapped = true; }
+  j++;
+  if (j > N - 2 - i) {                       // end of this pass
+    passes = i + 1;
+    sortedFrom = N - 1 - i;
+    ev.passEnd = true;
+    if (!swapped) { done = true; sortedFrom = 0; ev.finished = 'early'; }
+    else {
+      i++;
+      if (i > N - 2) { done = true; sortedFrom = 0; ev.finished = 'all'; }
+      else { j = 0; swapped = false; }
+    }
+  }
+  return ev;
+}
+
+const CODE = [
+  'for i = 0 to n-2:',
+  '  swapped = false',
+  '  for j = 0 to n-2-i:',
+  '    if arr[j] > arr[j+1]:',
+  '      swap(arr[j], arr[j+1])',
+  '      swapped = true',
+  '  if not swapped: break',
+];
+
+// ===================================================================
+// Ocean view
+// ===================================================================
+const W = 1000, H = 560;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+
+const AREA_L = 40, AREA_R = 620, PANEL_X = 650, BASE_Y = 260;
+const slotW = (AREA_R - AREA_L) / N;
+const HUES = [190, 175, 160, 140, 280, 300, 320];          // a tint per value
+const radius = v => 13 + v * 3.9;                         // bubble size shows the value
+const slotX = k => AREA_L + slotW * (k + 0.5);
+
+let bubbles = [], particles = [], ambient = [], ripples = [];
+let fishX = slotX(0.5), line = 3, lineTime = 0, message = '', messageColor = '#fff', messageTime = 0;
+
+for (let k = 0; k < 40; k++) ambient.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 3, s: 0.2 + Math.random() * 0.6 });
+
+function newGame() {
+  resetSort();
+  bubbles = arr.map((v, k) => ({ value: v, x: slotX(k), y: BASE_Y, fromX: slotX(k), toX: slotX(k), t0: 0, dir: 0,
+                                 wobble: 0, bounce: 0, phase: Math.random() * 6 }));
+  particles = []; ripples = [];
+  say('Pass 1: compare the two bubbles above the fish.', '#9ff3ff');
+  highlight(3);
+  updateButtons();
+}
+
+function decide(playerSwaps) {
+  const ev = step(playerSwaps);
+  if (!ev) return;
+  const now = performance.now();
+  const a = bubbles[ev.j], b = bubbles[ev.j + 1];
+
+  if (ev.type === 'wrong') {
+    a.wobble = b.wobble = 1;
+    ripples.push({ x: (a.x + b.x) / 2, y: BASE_Y, t0: now, color: '255,107,107' });
+    say(ev.shouldSwap ? `${ev.left} > ${ev.right}: the bigger bubble should move right. Swap!`
+                      : `${ev.left} < ${ev.right}: already in order. Don't swap.`, '#ff8f8f');
+    highlight(3);
+    return;
+  }
+
+  if (ev.type === 'swap') {
+    // the two bubbles orbit around each other: one over the top, one underneath
+    [bubbles[ev.j], bubbles[ev.j + 1]] = [b, a];
+    Object.assign(a, { fromX: a.x, toX: slotX(ev.j + 1), t0: now, dir: -1 });
+    Object.assign(b, { fromX: b.x, toX: slotX(ev.j), t0: now, dir: 1 });
+    say(`${ev.left} > ${ev.right}: swapped! swapped = true`, '#ffd166');
+    highlight(4);
+  } else {
+    a.bounce = b.bounce = 1;
+    say(`${ev.left} < ${ev.right}: already in order.`, '#7ef0d0');
+    highlight(3);
+  }
+
+  if (ev.passEnd) {
+    const lockedIdx = ev.finished ? [...Array(N).keys()] : [sortedFrom];
+    for (const k of lockedIdx) burst(slotX(k), BASE_Y, radius(arr[k]));
+    if (ev.finished === 'early') { say(`No swaps in pass ${passes}, so the array is sorted. break!`, '#9ff3ff'); highlight(6); }
+    else if (ev.finished) { say('Every pass is done. All bubbles sorted!', '#9ff3ff'); highlight(6); }
+    else { say(`Pass ${passes} done: bubble ${arr[sortedFrom]} is locked. Pass ${passes + 1} begins.`, '#9ff3ff'); highlight(1); }
+  }
+  updateButtons();
+}
+
+function burst(x, y, r) {
+  for (let k = 0; k < 14; k++) {
+    const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.5;
+    particles.push({ x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1,
+                     r: 2 + Math.random() * 4, life: 1 });
+  }
+}
+
+function say(t, c) { message = t; messageColor = c; messageTime = performance.now(); }
+function highlight(n) { line = n; lineTime = performance.now(); }
+function updateButtons() { document.getElementById('swapBtn').disabled = done; document.getElementById('keepBtn').disabled = done; }
+
+document.getElementById('swapBtn').onclick = () => decide(true);
+document.getElementById('keepBtn').onclick = () => decide(false);
+document.getElementById('newBtn').onclick = newGame;
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 's') decide(true); else if (k === 'd') decide(false); else if (k === 'n') newGame();
+});
+canvas.addEventListener('click', () => { if (done) newGame(); });
+
+// ---------------------------------------------------------------- drawing
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function text(s, x, y, font, color, align = 'left') { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); }
+
+function drawWater(now) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0b5f8a'); g.addColorStop(0.55, '#063b5c'); g.addColorStop(1, '#03213a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // light rays
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 5; k++) {
+    const x = 80 + k * 140 + Math.sin(now / 3000 + k) * 30;
+    const rg = ctx.createLinearGradient(x, 0, x + 60, H);
+    rg.addColorStop(0, 'rgba(160,230,255,0.10)'); rg.addColorStop(1, 'rgba(160,230,255,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.moveTo(x - 20, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x + 140, H); ctx.lineTo(x + 40, H); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  // sand and seaweed
+  ctx.fillStyle = '#c9a66b';
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H - 34 - Math.sin(x / 70) * 8);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2f9e6a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  for (const sx of [30, 58, 600, 625]) {
+    ctx.beginPath(); ctx.moveTo(sx, H - 34);
+    for (let y = 0; y < 110; y += 10) ctx.lineTo(sx + Math.sin(now / 600 + y / 25 + sx) * 8, H - 34 - y);
+    ctx.stroke();
+  }
+
+  // ambient tiny bubbles
+  ctx.fillStyle = 'rgba(200,240,255,0.35)';
+  for (const a of ambient) {
+    a.y -= a.s; a.x += Math.sin(now / 900 + a.r) * 0.2;
+    if (a.y < -5) { a.y = H + 5; a.x = Math.random() * W; }
+    ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawBubble(b, k, now) {
+  // position: orbit animation during a swap, gentle floating otherwise
+  const t = Math.min(1, (now - b.t0) / 520);
+  const e = ease(t);
+  b.x = b.fromX + (b.toX - b.fromX) * e;
+  const orbit = b.dir * Math.sin(Math.PI * e) * 70;
+  const float = Math.sin(now / 700 + b.phase) * 6;
+  let wx = 0;
+  if (b.wobble > 0) { wx = Math.sin(now / 30) * 8 * b.wobble; b.wobble = Math.max(0, b.wobble - 0.03); }
+  let scale = 1;
+  if (b.bounce > 0) { scale = 1 + Math.sin((1 - b.bounce) * Math.PI) * 0.15; b.bounce = Math.max(0, b.bounce - 0.04); }
+  const x = b.x + wx, y = BASE_Y + orbit + float, r = radius(b.value) * scale;
+
+  const active = !done && (k === j || k === j + 1);
+  const locked = k >= sortedFrom;
+  const hue = HUES[b.value - 1];
+
+  if (active) {                                              // glow halo
+    const halo = ctx.createRadialGradient(x, y, r, x, y, r + 24);
+    halo.addColorStop(0, 'rgba(255,255,255,0.35)'); halo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, r + 24, 0, Math.PI * 2); ctx.fill();
+  }
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, `hsla(${hue}, 90%, 92%, 0.95)`);
+  g.addColorStop(0.6, `hsla(${hue}, 80%, 62%, ${active || locked || done ? 0.75 : 0.45})`);
+  g.addColorStop(1, `hsla(${hue}, 90%, 40%, 0.9)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = locked ? 4 : 2;
+  ctx.strokeStyle = locked ? '#ffd166' : 'rgba(255,255,255,0.7)';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';                 // shine
+  ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.22, r * 0.13, -0.6, 0, Math.PI * 2); ctx.fill();
+  text(b.value, x, y + 8, `800 ${Math.round(14 + r * 0.35)}px "Trebuchet MS", sans-serif`, '#04293f', 'center');
+  text(k, slotX(k), BASE_Y + 76, '13px ui-monospace, Consolas, monospace', 'rgba(200,240,255,0.5)', 'center');
+}
+
+function drawFish(now) {
+  const target = done ? slotX(3) : (slotX(j) + slotX(j + 1)) / 2;
+  fishX += (target - fishX) * 0.08;
+  const y = BASE_Y + 120 + Math.sin(now / 300) * 4;
+  const facing = target >= fishX - 0.5 ? 1 : -1;
+  ctx.save(); ctx.translate(fishX, y); ctx.scale(facing, 1);
+  ctx.fillStyle = '#ff9f43';
+  ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-44, -14 + Math.sin(now / 120) * 3); ctx.lineTo(-44, 14 + Math.sin(now / 120) * 3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, 30, 18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(-6, -17, 7, 34);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(14, -4, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#04293f'; ctx.beginPath(); ctx.arc(16, -4, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  if (!done) {
+    // bracket from the fish up to both bubbles
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+    for (const k of [j, j + 1]) { ctx.beginPath(); ctx.moveTo(fishX, y - 20); ctx.lineTo(slotX(k), BASE_Y + 52); ctx.stroke(); }
+    ctx.setLineDash([]);
+    text(`j = ${j}`, slotX(j), y + 44, '600 15px ui-monospace, Consolas, monospace', '#e6f7ff', 'center');
+    text(`j+1 = ${j + 1}`, slotX(j + 1), y + 44, '600 15px ui-monospace, Consolas, monospace', '#e6f7ff', 'center');
+  }
+}
+
+function drawEffects(now) {
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.vy -= 0.04; p.life -= 0.02;
+    if (p.life <= 0) continue;
+    ctx.strokeStyle = `rgba(255,230,150,${p.life})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+  }
+  particles = particles.filter(p => p.life > 0);
+  for (const r of ripples) {
+    const t = (now - r.t0) / 700;
+    if (t > 1) continue;
+    ctx.strokeStyle = `rgba(${r.color},${1 - t})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(r.x, r.y, 30 + t * 90, 0, Math.PI * 2); ctx.stroke();
+  }
+  ripples = ripples.filter(r => now - r.t0 < 700);
+}
+
+function drawPanel(now) {
+  const x = PANEL_X, mono = 'ui-monospace, Consolas, monospace';
+  ctx.fillStyle = 'rgba(200,240,255,0.08)'; rr(x, 20, W - x - 20, H - 40, 18); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+
+  text('VARIABLES', x + 20, 52, '700 13px "Trebuchet MS", sans-serif', '#7fd8ef');
+  [['arr', `[${arr.join(', ')}]`], ['n', N], ['i  (pass)', done ? '-' : i], ['j  (fish)', done ? '-' : j],
+   ['arr[j]', done ? '-' : arr[j]], ['arr[j+1]', done ? '-' : arr[j + 1]], ['swapped', swapped]].forEach(([n, v], k) => {
+    text(n, x + 20, 80 + k * 24, `15px ${mono}`, '#8fc4d8');
+    text(String(v), x + 140, 80 + k * 24, `600 15px ${mono}`, n === 'swapped' && swapped ? '#ffd166' : '#e6f7ff');
+  });
+  text('COUNTERS', x + 20, 268, '700 13px "Trebuchet MS", sans-serif', '#7fd8ef');
+  [['comparisons', comparisons], ['swaps', swaps], ['mistakes', mistakes]].forEach(([n, v], k) => {
+    text(n, x + 20, 294 + k * 24, `15px ${mono}`, '#8fc4d8');
+    text(String(v), x + 140, 294 + k * 24, `600 15px ${mono}`, n === 'mistakes' && v ? '#ff8f8f' : '#e6f7ff');
+  });
+  text('PSEUDOCODE', x + 20, 384, '700 13px "Trebuchet MS", sans-serif', '#7fd8ef');
+  const pulse = Math.max(0, 1 - (now - lineTime) / 600);
+  CODE.forEach((src, k) => {
+    const y = 408 + k * 20;
+    if (k === line) { ctx.fillStyle = `rgba(255,209,102,${0.16 + 0.25 * pulse})`; rr(x + 12, y - 14, W - x - 52, 19, 6); ctx.fill(); }
+    text(src, x + 20, y, `13px ${mono}`, k === line ? '#ffd166' : '#c4e6f2');
+  });
+}
+
+function drawMessage(now) {
+  const age = (now - messageTime) / 3200;
+  if (!message || age > 1) return;
+  ctx.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
+  text(message, (AREA_L + AREA_R) / 2, 56, '700 18px "Trebuchet MS", sans-serif', messageColor, 'center');
+  ctx.globalAlpha = 1;
+}
+
+function drawWin() {
+  ctx.fillStyle = 'rgba(2, 22, 34, 0.75)'; rr(AREA_L, 120, AREA_R - AREA_L, 240, 22); ctx.fill();
+  const cx = (AREA_L + AREA_R) / 2;
+  text('All bubbles sorted!', cx, 178, '800 36px "Trebuchet MS", sans-serif', '#9ff3ff', 'center');
+  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  text('★'.repeat(stars) + '☆'.repeat(3 - stars), cx, 236, '44px system-ui, sans-serif', '#ffd166', 'center');
+  text(`${passes} passes · ${comparisons} comparisons · ${swaps} swaps · ${mistakes} mistakes`, cx, 284, '17px "Trebuchet MS", sans-serif', '#e6f7ff', 'center');
+  text('Click or press N to dive again', cx, 326, '16px "Trebuchet MS", sans-serif', '#8fc4d8', 'center');
+}
+
+function loop(now) {
+  drawWater(now);
+  // draw the moving bubbles last so the one orbiting over the top stays in front
+  bubbles.map((b, k) => [b, k]).sort((p, q) => (p[0].dir === -1) - (q[0].dir === -1)).forEach(([b, k]) => drawBubble(b, k, now));
+  drawFish(now);
+  drawEffects(now);
+  drawPanel(now);
+  drawMessage(now);
+  if (done) drawWin();
+  requestAnimationFrame(loop);
+}
+
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

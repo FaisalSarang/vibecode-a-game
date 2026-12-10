@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubble Swap · Versions</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#14171f; color:#eef1f6; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:40px 24px; }
+  h1 { margin:0 0 6px; font-size:30px; }
+  .lead { margin:0 0 28px; color:#9aa3b5; max-width:720px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; }
+  a.card { display:flex; flex-direction:column; text-decoration:none; color:inherit; border-radius:14px; overflow:hidden;
+           border:1px solid #2c3242; background:#1c202b; transition:transform .15s, border-color .15s; }
+  a.card:hover { transform:translateY(-3px); border-color:#5f6b85; }
+  .swatch { height:110px; display:flex; align-items:flex-end; justify-content:center; gap:6px; padding:16px; }
+  .swatch i { display:block; width:16px; border-radius:4px; }
+  .info { padding:14px 16px 18px; }
+  .info h2 { margin:0 0 4px; font-size:18px; }
+  .info p { margin:0; color:#9aa3b5; font-size:14px; }
+  .tags { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .tags span { font-size:12px; padding:2px 8px; border-radius:999px; background:#2a3040; color:#c3cad8; }
+  a.home { display:inline-block; margin-bottom:18px; color:#9aa3b5; text-decoration:none; font-size:14px; }
+  a.home:hover { color:#eef1f6; }
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../../index.html">← All games</a>
+  <h1>Bubble Swap: four versions</h1>
+  <p class="lead">All four use the same bubble sort logic, with a pointer, live variables and pseudocode. Only the look, the animations and the interface change, and each change comes from what the prompt asks for.</p>
+  <div class="grid">
+    <a class="card" href="../index.html">
+      <div class="swatch" style="background:#242a38">
+        <i style="height:30%;background:#feca57"></i><i style="height:45%;background:#1dd1a1"></i><i style="height:15%;background:#ff6b6b"></i><i style="height:60%;background:#5f8bff"></i><i style="height:75%;background:#a77bff"></i>
+      </div>
+      <div class="info"><h2>Classic</h2><p>The base version: plain colored bars, a slide animation and an arrow pointer.</p>
+        <div class="tags"><span>canvas</span><span>dark UI</span><span>baseline</span></div></div>
+    </a>
+    <a class="card" href="ocean.html">
+      <div class="swatch" style="background:linear-gradient(#0b5f8a,#03213a);align-items:center">
+        <i style="width:22px;height:22px;border-radius:50%;background:rgba(120,230,255,.7)"></i><i style="width:34px;height:34px;border-radius:50%;background:rgba(120,230,255,.7)"></i><i style="width:16px;height:16px;border-radius:50%;background:rgba(200,160,255,.7)"></i><i style="width:44px;height:44px;border-radius:50%;background:rgba(200,160,255,.7)"></i>
+      </div>
+      <div class="info"><h2>Ocean</h2><p>Bubbles sized by value orbit each other when swapped. A fish acts as the pointer, with pop particles and light rays.</p>
+        <div class="tags"><span>canvas</span><span>particles</span><span>ambient motion</span></div></div>
+    </a>
+    <a class="card" href="retro.html">
+      <div class="swatch" style="background:#050805">
+        <i style="height:30%;background:#1a7a35;border-radius:0"></i><i style="height:55%;background:#ffb000;border-radius:0"></i><i style="height:20%;background:#ffb000;border-radius:0"></i><i style="height:70%;background:#5ad1ff;border-radius:0"></i><i style="height:85%;background:#5ad1ff;border-radius:0"></i>
+      </div>
+      <div class="info"><h2>Retro arcade</h2><p>Pixel block stacks that jump, 8-bit sound effects, score and combos, screen shake, CRT scanlines.</p>
+        <div class="tags"><span>canvas</span><span>Web Audio</span><span>scoring</span></div></div>
+    </a>
+    <a class="card" href="cards.html">
+      <div class="swatch" style="background:radial-gradient(#2f8a55,#17532f);align-items:center">
+        <i style="width:26px;height:36px;background:#fffdf7"></i><i style="width:26px;height:36px;background:#fffdf7;transform:translateY(-10px) rotate(-8deg)"></i><i style="width:26px;height:36px;background:#fffdf7;box-shadow:0 0 0 2px #e9b949"></i>
+      </div>
+      <div class="info"><h2>Card table</h2><p>Playing cards hop over each other, poker chips act as the pointer, with a sticky-note variables panel and confetti.</p>
+        <div class="tags"><span>HTML + CSS</span><span>no canvas</span><span>light, tactile</span></div></div>
+    </a>
+  </div>
+</main>
+</body>
+</html>

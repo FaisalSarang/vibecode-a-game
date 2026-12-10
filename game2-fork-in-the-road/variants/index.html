@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fork in the Road · Versions</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#14171f; color:#eef1f6; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:40px 24px; }
+  h1 { margin:0 0 6px; font-size:30px; }
+  .lead { margin:0 0 28px; color:#9aa3b5; max-width:760px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; }
+  a.card { display:flex; flex-direction:column; text-decoration:none; color:inherit; border-radius:14px; overflow:hidden;
+           border:1px solid #2c3242; background:#1c202b; transition:transform .15s, border-color .15s; }
+  a.card:hover { transform:translateY(-3px); border-color:#5f6b85; }
+  .shot { aspect-ratio:16/9; background:#242a38 center/cover no-repeat; }
+  .info { padding:14px 16px 18px; }
+  .info h2 { margin:0 0 4px; font-size:18px; }
+  .info p { margin:0; color:#9aa3b5; font-size:14px; }
+  .tags { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .tags span { font-size:12px; padding:2px 8px; border-radius:999px; background:#2a3040; color:#c3cad8; }
+  .same { margin-top:28px; padding:14px 18px; border-radius:12px; background:#1c202b; border:1px solid #2c3242; color:#9aa3b5; font-size:14px; }
+  .same b { color:#eef1f6; }
+  a.home { display:inline-block; margin-bottom:18px; color:#9aa3b5; text-decoration:none; font-size:14px; }
+  a.home:hover { color:#eef1f6; }
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../../index.html">← All games</a>
+  <h1>Fork in the Road: four versions</h1>
+  <p class="lead">All four run the same binary search tree game: insert <code>arr[0]</code> as the root, then steer every parcel left (smaller) or right (bigger) until it reaches an empty spot. Only the world, the vehicle, the animations and the interface change, and each change comes from what the prompt asks for.</p>
+  <div class="grid">
+    <a class="card" href="../index.html">
+      <div class="shot" style="background-image:url(thumbs/classic.jpg)"></div>
+      <div class="info"><h2>Classic</h2><p>The base version: a red delivery van on a sunny highway with green road signs, traffic cones at dead ends and a roof rack of parcels.</p>
+        <div class="tags"><span>three.js</span><span>shadows</span><span>baseline</span></div></div>
+    </a>
+    <a class="card" href="sky.html">
+      <div class="shot" style="background-image:url(thumbs/sky.jpg)"></div>
+      <div class="info"><h2>Sky Courier</h2><p>A propeller plane banks between floating islands. Banners ripple in the wind, contrails stream from the wingtips and new islands rise out of the clouds.</p>
+        <div class="tags"><span>flying</span><span>vertex animation</span><span>glass UI</span></div></div>
+    </a>
+    <a class="card" href="neon.html">
+      <div class="shot" style="background-image:url(thumbs/neon.jpg)"></div>
+      <div class="info"><h2>Neon Night</h2><p>A hover car with underglow and light trails races a synthwave city: a glowing grid, a striped sunset and neon signs with bloom.</p>
+        <div class="tags"><span>bloom post-processing</span><span>additive trails</span><span>dark neon UI</span></div></div>
+    </a>
+    <a class="card" href="toy.html">
+      <div class="shot" style="background-image:url(thumbs/toy.jpg)"></div>
+      <div class="info"><h2>Toy Railway</h2><p>A wooden steam train puffs along toy track on the playroom table. Turntables swing toward your exit and buffer stops mark the empty spots.</p>
+        <div class="tags"><span>steam puffs</span><span>moving rods</span><span>paper UI</span></div></div>
+    </a>
+  </div>
+  <p class="same"><b>What stays the same:</b> the tree, the comparisons, the input array, the variables panel, the pseudocode, the minimap and the end-screen verdict all come from one shared engine (<code>src/engine.js</code>). <b>What changes:</b> one theme file each (<code>src/themes/*.js</code>).</p>
+</main>
+</body>
+</html>

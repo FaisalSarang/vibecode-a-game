@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fork in the Road</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; }
+  canvas { display: block; }
+  #msg { margin-top: 10px; padding: 10px 18px; border-radius: 12px; font: bold 20px Arial, Helvetica, sans-serif;
+    color: #fff; opacity: 0; transition: opacity 0.6s; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  #msg.show { opacity: 1; transition: none; }
+  #msg.good { background: #2e9e4f; }
+  #msg.bad { background: #d63a2f; }
+  #buttons { position: fixed; bottom: 22px; left: 0; right: 0; display: flex; justify-content: center; gap: 24px; z-index: 5; }
+  .choice { font: bold 24px Arial, Helvetica, sans-serif; color: #fff; border: none; border-radius: 16px;
+    padding: 18px 34px; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.25); }
+  .choice:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  #btnL { background: #2f6fe4; }
+  #btnR { background: #e04a3c; }
+  .card { background: #fff; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); color: #222; }
+  #left { position: fixed; top: 14px; left: 14px; width: 380px; z-index: 5; font-family: Arial, Helvetica, sans-serif; }
+  #leftCard { padding: 14px 16px; }
+  #topRow { display: flex; align-items: center; gap: 14px; }
+  #badge { min-width: 74px; height: 74px; border-radius: 37px; background: #ff8a1f; color: #fff; font: bold 36px Arial, Helvetica, sans-serif;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 #c9610a; }
+  #badgeCap { font-size: 15px; color: #555; line-height: 1.35; }
+  #badgeCap b { font-size: 17px; color: #222; }
+  .lbl { margin: 12px 0 5px; font-weight: bold; font-size: 14px; color: #444; }
+  #arrRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: bold 15px "Courier New", monospace; color: #444; }
+  .chip { display: inline-block; min-width: 26px; padding: 3px 5px; text-align: center; border-radius: 8px; background: #dfe3e8;
+    color: #5b6470; font: bold 14px "Courier New", monospace; }
+  .chip.root { background: #1b6b35; color: #fff; }
+  .chip.built { background: #a9e4b6; color: #14522a; }
+  .chip.cur { background: #ff8a1f; color: #fff; font-size: 17px; padding: 4px 7px; box-shadow: 0 2px 0 #c9610a; }
+  #route { font: bold 17px "Courier New", monospace; min-height: 24px; }
+  #route .l { color: #2f6fe4; } #route .r { color: #e04a3c; } #route .n { color: #2e9e4f; } #route .a { color: #888; }
+  #right { position: fixed; top: 14px; right: 14px; width: 300px; box-sizing: border-box; padding: 12px 14px; z-index: 5;
+    font: 13px "Courier New", monospace; max-height: calc(100vh - 28px); overflow: auto; }
+  #right h4 { margin: 12px 0 6px; font-size: 13px; letter-spacing: 1px; color: #666; border-bottom: 1px solid #e3e6ea; padding-bottom: 3px; }
+  #right h4:first-child { margin-top: 0; }
+  .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .row b { color: #14522a; }
+  #more { min-height: 4px; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20;
+    background: rgba(15, 25, 35, 0.62); font-family: Arial, Helvetica, sans-serif; }
+  .overlay.show { display: flex; }
+  #endScreen { background: rgba(15, 25, 35, 0.35); }
+  .panel { background: #fff; border-radius: 22px; padding: 28px 34px; width: min(580px, 92vw); text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4); color: #222; }
+  .panel h1 { margin: 0 0 14px; font-size: 42px; color: #1f7a44; }
+  .panel h2 { margin: 0 0 6px; font-size: 32px; color: #1f7a44; }
+  .rules { text-align: left; font-size: 17px; line-height: 1.45; margin: 0 0 20px; }
+  .rules div { margin: 7px 0; }
+  .btnRow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .bigbtn { font: bold 20px Arial, Helvetica, sans-serif; color: #fff; border: none; border-radius: 14px; padding: 15px 24px;
+    cursor: pointer; background: #2f6fe4; box-shadow: 0 5px 0 rgba(0,0,0,0.25); }
+  .bigbtn.alt { background: #ff8a1f; }
+  .bigbtn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  .stats { display: flex; gap: 12px; margin: 18px 0 14px; }
+  .stat { flex: 1; background: #f1f5f9; border-radius: 14px; padding: 12px 6px; }
+  .stat b { display: block; font-size: 48px; color: #ff8a1f; line-height: 1.1; }
+  .stat span { font-size: 13px; color: #555; }
+  #insight { text-align: left; font-size: 16px; line-height: 1.45; background: #eef7f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; }
+  #insight b { font-size: 18px; }
+  #pseudo { font: 12px/1.5 "Courier New", monospace; background: #f4f7fa; border-radius: 8px; padding: 6px 0; }
+  .pl { white-space: pre; padding: 0 8px; color: #333; }
+  .pl.on { background: #ff8a1f; color: #fff; font-weight: bold; }
+  #map { display: block; width: 268px; height: 130px; background: #f4f7fa; border-radius: 8px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="startScreen" class="overlay show">
+  <div class="panel">
+    <h1>Fork in the Road</h1>
+    <div class="rules">
+      <div>1. Your van carries a parcel with a number. At every junction, take the left exit if the parcel is smaller than the sign, the right exit if it is bigger.</div>
+      <div>2. When the exit you chose leads to a dead end, a new junction is built there for your parcel.</div>
+      <div>3. Deliver 10 parcels. A wrong exit counts as a mistake, so think before you turn.</div>
+    </div>
+    <div class="btnRow">
+      <button id="btnRandom" class="bigbtn">Random parcels</button>
+      <button id="btnSorted" class="bigbtn alt">Parcels in order</button>
+    </div>
+  </div>
+</div>
+<div id="endScreen" class="overlay">
+  <div class="panel">
+    <h2>All parcels delivered!</h2>
+    <div class="stats">
+      <div class="stat"><b id="sHeight">0</b><span>tree height</span></div>
+      <div class="stat"><b id="sAvg">0</b><span>average forks per parcel</span></div>
+      <div class="stat"><b id="sMist">0</b><span>mistakes</span></div>
+    </div>
+    <div id="insight"></div>
+    <div class="btnRow">
+      <button id="btnAgainRandom" class="bigbtn">Play again: random</button>
+      <button id="btnAgainSorted" class="bigbtn alt">Try: parcels in order</button>
+    </div>
+  </div>
+</div>
+<div id="left">
+  <div id="leftCard" class="card">
+    <div id="topRow"><div id="badge">1</div><div id="badgeCap"></div></div>
+    <div id="arrRow"><span>arr = [</span><span id="chips"></span><span>]</span></div>
+    <div class="lbl">Your route</div>
+    <div id="route"></div>
+  </div>
+  <div id="msg"></div>
+</div>
+<div id="right" class="card">
+  <h4>VARIABLES</h4>
+  <div class="row"><span>i</span><b id="vI"></b></div>
+  <div class="row"><span>parcel = arr[i]</span><b id="vParcel"></b></div>
+  <div class="row"><span>node.key</span><b id="vKey"></b></div>
+  <div class="row"><span>node.left</span><b id="vLeft"></b></div>
+  <div class="row"><span>node.right</span><b id="vRight"></b></div>
+  <div class="row"><span>comparisons</span><b id="vComp"></b></div>
+  <h4>THE TREE</h4>
+  <div class="row"><span>parcels delivered</span><b id="tDel"></b></div>
+  <div class="row"><span>junctions (nodes)</span><b id="tNodes"></b></div>
+  <div class="row"><span>height</span><b id="tHeight"></b></div>
+  <div class="row"><span>mistakes</span><b id="tMist"></b></div>
+  <h4>PSEUDOCODE</h4>
+  <div id="pseudo"></div>
+  <h4>MAP</h4>
+  <canvas id="map" width="268" height="130"></canvas>
+  <div id="more"></div>
+</div>
+<div id="buttons">
+  <button id="btnL" class="choice">← Left: smaller</button>
+  <button id="btnR" class="choice">Right: bigger →</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ---------- renderer, scene, camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfe3ff);
+scene.fog = new THREE.Fog(0xbfe3ff, 70, 230);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 1500);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7cb860, 1.0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff3d6, 1.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45;
+sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45;
+sun.shadow.camera.bottom = -45;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 200;
+sun.shadow.bias = -0.0005;
+sun.shadow.radius = 3;
+scene.add(sun);
+scene.add(sun.target);
+
+// ---------- ground ----------
+const groundGeo = new THREE.PlaneGeometry(1200, 1200);
+groundGeo.rotateX(-Math.PI / 2);
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x7cb860 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- road ----------
+const ROAD_W = 3.4;
+const TILE = 6.8; // world length of one texture tile along the road
+
+function makeRoadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4a4f57';
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#ffffff';              // white edge lines
+  g.fillRect(6, 0, 5, 256);
+  g.fillRect(117, 0, 5, 256);
+  g.fillStyle = '#f2c230';              // dashed yellow centre line
+  g.fillRect(61, 16, 6, 112);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+const roadMat = new THREE.MeshLambertMaterial({ map: makeRoadTexture() });
+
+let roadCounter = 0;
+function makeRoad() {
+  const geo = new THREE.PlaneGeometry(ROAD_W, 1);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, roadMat);
+  m.receiveShadow = true;
+  m.position.y = 0.02 + (roadCounter++ % 40) * 0.0015;
+  return m;
+}
+// stretches a road mesh so that it runs from (x1,z1) to (x2,z2)
+function placeRoad(m, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz) || 0.001;
+  m.position.x = (x1 + x2) / 2;
+  m.position.z = (z1 + z2) / 2;
+  m.rotation.y = Math.atan2(dx, dz);
+  m.scale.z = len;
+  const uv = m.geometry.attributes.uv;
+  const v = len / TILE;
+  uv.setY(0, v); uv.setY(1, v); uv.setY(2, 0); uv.setY(3, 0);
+  uv.needsUpdate = true;
+}
+
+const entryRoad = makeRoad();
+placeRoad(entryRoad, 0, 25, 0, 0);
+scene.add(entryRoad);
+
+// ---------- junction disc ----------
+function makeDisc() {
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 2.6, 0.1, 48),
+    new THREE.MeshLambertMaterial({ color: 0x565c66 })
+  );
+  m.position.y = 0.05;
+  m.receiveShadow = true;
+  return m;
+}
+
+// ---------- highway sign ----------
+function makeSignTexture(text, bg = '#1f7a44') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 292;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 292);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 8;
+  g.strokeRect(12, 12, 488, 268);
+  g.fillStyle = '#ffffff';
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  g.font = 'bold 150px Arial, Helvetica, sans-serif';
+  g.fillText(text, 256, 120);
+  g.font = 'bold 34px Arial, Helvetica, sans-serif';
+  g.textAlign = 'left';
+  g.fillText('◀ smaller', 36, 238);
+  g.textAlign = 'right';
+  g.fillText('bigger ▶', 476, 238);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeSign(text) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.14, 4.7, 12),
+    new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.6, metalness: 0.4 })
+  );
+  pole.position.set(0, 2.35, -0.12);
+  pole.castShadow = true;
+  g.add(pole);
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 2.6, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x1f7a44, roughness: 0.7 })
+  );
+  board.position.set(0, 4.6, 0);
+  board.castShadow = true;
+  g.add(board);
+  const texGreen = makeSignTexture(text);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 2.6),
+    new THREE.MeshBasicMaterial({ map: texGreen })
+  );
+  face.position.set(0, 4.6, 0.09);
+  g.add(face);
+  g.userData = { text, board, face, texGreen, texRed: null };
+  return g;
+}
+
+// the sign turns red after a wrong choice
+function setSignRed(sign, on) {
+  const u = sign.userData;
+  if (on && !u.texRed) u.texRed = makeSignTexture(u.text, '#c0281e');
+  u.face.material.map = on ? u.texRed : u.texGreen;
+  u.face.material.needsUpdate = true;
+  u.board.material.color.set(on ? 0xc0281e : 0x1f7a44);
+}
+
+// ---------- the van ----------
+function stdMat(color, rough = 0.5, metal = 0.0) {
+  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+}
+function rbox(w, h, d, mat, x, y, z, r = 0.12) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+  m.position.set(x, y, z);
+  return m;
+}
+
+function makeVan() {
+  const van = new THREE.Group();
+  const body = new THREE.Group();
+  van.add(body);
+
+  const red = stdMat(0xc8372d, 0.45);
+  const cream = stdMat(0xf3e9d2, 0.6);
+  const dark = stdMat(0x1c2733, 0.2, 0.2);
+  const grey = stdMat(0x8a9099, 0.4, 0.5);
+  const tan = stdMat(0xc9a26b, 0.8);
+  const tape = stdMat(0xe8d3a8, 0.8);
+
+  // chassis, cab and cargo box (the van drives towards -z)
+  body.add(rbox(2.0, 0.6, 4.6, red, 0, 0.78, 0, 0.18));
+  body.add(rbox(2.0, 1.6, 2.9, cream, 0, 1.9, 0.8, 0.2));
+  body.add(rbox(2.02, 0.28, 2.9, red, 0, 1.45, 0.8, 0.1));          // stripe on the cargo box
+  body.add(rbox(1.96, 1.15, 1.6, red, 0, 1.68, -1.35, 0.25));
+  body.add(rbox(1.7, 0.55, 0.12, dark, 0, 1.95, -2.1, 0.05));        // windscreen
+  body.add(rbox(0.1, 0.5, 1.0, dark, 0.99, 1.95, -1.3, 0.04));       // side windows
+  body.add(rbox(0.1, 0.5, 1.0, dark, -0.99, 1.95, -1.3, 0.04));
+  body.add(rbox(2.1, 0.22, 0.25, grey, 0, 0.58, -2.35, 0.08));       // bumpers
+  body.add(rbox(2.1, 0.22, 0.25, grey, 0, 0.58, 2.35, 0.08));
+
+  // lights
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff7cc, emissive: 0xffee99, emissiveIntensity: 0.8 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xcc1111, emissive: 0xaa0000, emissiveIntensity: 0.7 });
+  for (const sx of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), headMat);
+    hl.scale.set(1, 1, 0.5);
+    hl.position.set(sx * 0.7, 0.9, -2.3);
+    body.add(hl);
+    body.add(rbox(0.25, 0.3, 0.1, tailMat, sx * 0.8, 1.0, 2.3, 0.04));
+  }
+
+  // indicator lights (orange, they blink in step 7), one at each corner and a repeater on each side
+  const indicators = { left: [], right: [] };
+  for (const [side, sx] of [['left', -1], ['right', 1]]) {
+    const spots = [[sx * 0.9, 0.72, -2.3, 0.22, 0.14, 0.1], [sx * 0.9, 0.72, 2.3, 0.22, 0.14, 0.1],
+                   [sx * 1.0, 1.0, -1.95, 0.08, 0.12, 0.25]];
+    for (const [x, y, z, w, h, d] of spots) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x6b4a12, emissive: 0xff8a00, emissiveIntensity: 0, roughness: 0.4 });
+      const m = rbox(w, h, d, mat, x, y, z, 0.03);
+      body.add(m);
+      indicators[side].push(m);
+    }
+  }
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10), grey);   // exhaust pipe
+  pipe.rotation.x = Math.PI / 2;
+  pipe.position.set(0.55, 0.45, 2.4);
+  body.add(pipe);
+
+  // roof rack with parcels
+  const rackMat = stdMat(0x333840, 0.5, 0.6);
+  for (const sx of [-0.9, 0.9]) {
+    body.add(rbox(0.06, 0.08, 2.7, rackMat, sx, 2.86, 0.8, 0.02));
+    for (const sz of [-0.45, 2.05]) {
+      body.add(rbox(0.06, 0.2, 0.06, rackMat, sx, 2.78, sz, 0.02));
+    }
+  }
+  for (const sz of [-0.3, 0.8, 1.9]) {
+    body.add(rbox(1.8, 0.06, 0.06, rackMat, 0, 2.9, sz, 0.02));
+  }
+  const parcels = [
+    [0.8, 0.55, 0.8, -0.45, 3.2, 0.0, 0.1],
+    [0.7, 0.45, 0.9, 0.4, 3.15, 0.9, -0.15],
+    [0.6, 0.5, 0.6, -0.3, 3.18, 1.8, 0.3]
+  ];
+  for (const [w, h, d, x, y, z, ry] of parcels) {
+    const p = rbox(w, h, d, tan, x, y, z, 0.04);
+    p.rotation.y = ry;
+    body.add(p);
+    const t = rbox(w + 0.02, h + 0.02, 0.1, tape, x, y, z, 0.01);
+    t.rotation.y = ry;
+    body.add(t);
+  }
+
+  // wheels: pivot (steering) -> spin (rolling) -> tyre + rim
+  const tyreMat = stdMat(0x111111, 0.9);
+  const rimMat = stdMat(0xd8dde3, 0.25, 0.8);
+  const wheels = [];
+  const wheelDefs = [
+    [-1.03, -1.45, true], [1.03, -1.45, true],
+    [-1.03, 1.55, false], [1.03, 1.55, false]
+  ];
+  for (const [x, z, front] of wheelDefs) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.45, z);
+    const spin = new THREE.Group();
+    pivot.add(spin);
+    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.32, 24), tyreMat);
+    tyre.rotation.z = Math.PI / 2;
+    spin.add(tyre);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    spin.add(rim);
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.08), tyreMat);   // makes the spin visible
+    spin.add(hub);
+    van.add(pivot);
+    wheels.push({ pivot, spin, front });
+  }
+
+  van.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  return { group: van, body, wheels, indicators };
+}
+
+const van = makeVan();
+scene.add(van.group);
+
+// ---------- data: the array and the binary search tree ----------
+function randInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+function makeArray(mode) {
+  if (mode === 'sorted') {                     // first number 8..13, each next one 4..8 bigger
+    const a = [randInt(8, 13)];
+    while (a.length < 11) a.push(a[a.length - 1] + randInt(4, 8));
+    return a;
+  }
+  const a = [randInt(40, 60)];                 // arr[0]: 40..60
+  while (a.length < 11) {                      // 10 more different numbers, 1..99
+    const n = randInt(1, 99);
+    if (!a.includes(n)) a.push(n);
+  }
+  return a;
+}
+let arr = makeArray('random');
+
+class Node {
+  constructor(key) {
+    this.key = key;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+let root = new Node(arr[0]);
+
+function insert(key) {
+  let node = root;
+  while (true) {
+    if (key < node.key) {
+      if (node.left === null) { node.left = new Node(key); return node.left; }
+      node = node.left;
+    } else {
+      if (node.right === null) { node.right = new Node(key); return node.right; }
+      node = node.right;
+    }
+  }
+}
+
+// ---------- drawing the tree ----------
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+const views = new Map();          // Node -> view
+let slideHold = 0;                // junctions wait this long before sliding (while a new one appears)
+const DEAD_DX = 3.5, DEAD_DZ = 10;
+const SIDES = ['left', 'right'];
+
+function makeCones() {
+  const g = new THREE.Group();
+  const orange = stdMat(0xff6a1a, 0.6);
+  const white = stdMat(0xffffff, 0.6);
+  for (const ox of [-1, 0, 1]) {
+    const c = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 16), orange);
+    cone.position.y = 0.45;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.16, 16), white);
+    band.position.y = 0.5;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.8), orange);
+    base.position.y = 0.03;
+    c.add(cone, band, base);
+    c.position.x = ox * 0.95;
+    g.add(c);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+function createView(node, x, z) {
+  const group = new THREE.Group();
+  const disc = makeDisc();
+  group.add(disc);
+  const sign = makeSign(String(node.key));
+  sign.position.set(0, 0, -7);
+  group.add(sign);
+  treeGroup.add(group);
+  const v = { node, x, z, tx: x, tz: z, group, sign, roads: {}, cones: {}, shake: 0, disc, red: false, roll: 1, ent: null };
+  for (const side of SIDES) {
+    const road = makeRoad();
+    treeGroup.add(road);
+    v.roads[side] = road;
+    const cones = makeCones();
+    treeGroup.add(cones);
+    v.cones[side] = cones;
+  }
+  views.set(node, v);
+  return v;
+}
+
+function deadEnd(v, side) {
+  return { x: v.x + (side === 'left' ? -DEAD_DX : DEAD_DX), z: v.z - DEAD_DZ };
+}
+
+function updateViews(dt) {
+  let k = 1 - Math.exp(-6 * dt);
+  if (slideHold > 0) { slideHold -= dt; k = 0; }
+  for (const v of views.values()) {
+    v.x += (v.tx - v.x) * k;
+    v.z += (v.tz - v.z) * k;
+    if (Math.abs(v.tx - v.x) < 0.001) v.x = v.tx;
+    if (Math.abs(v.tz - v.z) < 0.001) v.z = v.tz;
+    v.group.position.set(v.x, 0, v.z);
+  }
+  for (const v of views.values()) {
+    for (const side of SIDES) {
+      const child = v.node[side];
+      const road = v.roads[side];
+      const cones = v.cones[side];
+      if (child) {
+        const c = views.get(child);
+        placeRoad(road, v.x, v.z, c.x, c.z);
+        road.visible = true;
+        cones.visible = false;
+      } else {
+        const e = deadEnd(v, side);
+        const r = v.roll;                                    // dead-end roads roll out
+        const ex = v.x + (e.x - v.x) * r, ez = v.z + (e.z - v.z) * r;
+        placeRoad(road, v.x, v.z, ex, ez);
+        road.visible = r > 0.01;
+        const cs = Math.max(0, (r - 0.75) / 0.25);
+        cones.visible = cs > 0.01;
+        cones.scale.setScalar(Math.max(cs, 0.001));
+        cones.position.set(ex, 0, ez);
+        cones.rotation.y = Math.atan2(e.x - v.x, e.z - v.z);
+      }
+    }
+  }
+}
+
+// nodes in-order (left subtree, node, right subtree), with their depth
+function inorder(node, depth, out) {
+  if (node === null) return out;
+  inorder(node.left, depth + 1, out);
+  out.push({ node, depth });
+  inorder(node.right, depth + 1, out);
+  return out;
+}
+
+// x = (in-order position - position of root) * 7, z = -depth * 16
+function layout() {
+  const list = inorder(root, 0, []);
+  const rootPos = list.findIndex(e => e.node === root);
+  list.forEach((e, k) => {
+    const tx = (k - rootPos) * 7;
+    const tz = -e.depth * 16;
+    let v = views.get(e.node);
+    if (!v) v = createView(e.node, tx, tz);
+    v.tx = tx;
+    v.tz = tz;
+  });
+  refreshTrees();
+}
+
+function redraw() {
+  layout();
+  for (const v of views.values()) { v.x = v.tx; v.z = v.tz; }
+  updateViews(0);
+}
+
+// ---------- scenery: swaying trees and drifting clouds ----------
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+const trees = [];
+{
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 1.8, 8);
+  const leafGeo1 = new THREE.ConeGeometry(1.7, 3.2, 9);
+  const leafGeo2 = new THREE.ConeGeometry(1.3, 2.6, 9);
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
+  const leafMats = [0x2f8f3a, 0x3fa34a, 0x2a7a35].map(c => new THREE.MeshLambertMaterial({ color: c }));
+  for (let n = 0; n < 110; n++) {
+    const pivot = new THREE.Group();
+    const s = rnd(0.8, 1.7);
+    const lm = leafMats[n % 3];
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 0.9;
+    const l1 = new THREE.Mesh(leafGeo1, lm);
+    l1.position.y = 3.2;
+    const l2 = new THREE.Mesh(leafGeo2, lm);
+    l2.position.y = 4.8;
+    for (const m of [trunk, l1, l2]) { m.castShadow = true; pivot.add(m); }
+    pivot.position.set(rnd(-170, 170), 0, rnd(-240, 70));
+    pivot.scale.setScalar(s);
+    pivot.userData = { s, phase: rnd(0, Math.PI * 2), vis: 1, target: 1 };
+    scene.add(pivot);
+    trees.push(pivot);
+  }
+}
+
+function segDist(px, pz, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const l2 = dx * dx + dz * dz || 1e-6;
+  let t = ((px - x1) * dx + (pz - z1) * dz) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
+}
+
+// trees never grow on a road or on a sign: they shrink away where the tree of roads goes
+function refreshTrees() {
+  const segs = [[0, 25, 0, 0]];
+  const pts = [];
+  for (const v of views.values()) {
+    pts.push([v.tx, v.tz - 7]);
+    for (const side of SIDES) {
+      const c = v.node[side];
+      const cv = c ? views.get(c) : null;
+      if (cv) segs.push([v.tx, v.tz, cv.tx, cv.tz]);
+      else segs.push([v.tx, v.tz, v.tx + (side === 'left' ? -DEAD_DX : DEAD_DX), v.tz - DEAD_DZ]);
+    }
+  }
+  for (const tr of trees) {
+    const p = tr.position, s = tr.userData.s;
+    let blocked = false;
+    for (const sg of segs) {
+      if (segDist(p.x, p.z, sg[0], sg[1], sg[2], sg[3]) < 3.4 + 1.8 * s) { blocked = true; break; }
+    }
+    if (!blocked) {
+      for (const q of pts) {
+        if (Math.hypot(p.x - q[0], p.z - q[1]) < 3.4 + 1.8 * s) { blocked = true; break; }
+      }
+    }
+    tr.userData.target = blocked ? 0 : 1;
+  }
+}
+
+const cloudGroup = new THREE.Group();
+scene.add(cloudGroup);
+const clouds = [];
+{
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777, fog: false });
+  for (let n = 0; n < 10; n++) {
+    const c = new THREE.Group();
+    const parts = 4 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < parts; k++) {
+      const r = rnd(5, 9);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), cloudMat);
+      m.position.set((k - parts / 2) * 7 + rnd(-2, 2), rnd(-1.5, 2), rnd(-3, 3));
+      c.add(m);
+    }
+    c.scale.y = 0.5;
+    c.position.set(rnd(-330, 330), rnd(55, 85), rnd(-320, 80));
+    c.userData.speed = rnd(1.5, 3.5);
+    cloudGroup.add(c);
+    clouds.push(c);
+  }
+}
+
+redraw();
+
+// ---------- messages and buttons ----------
+const msgEl = document.getElementById('msg');
+let msgTimer = null;
+function showMsg(text, kind, sticky) {
+  msgEl.textContent = text;
+  msgEl.className = 'show ' + kind;
+  clearTimeout(msgTimer);
+  if (!sticky) msgTimer = setTimeout(() => { msgEl.className = kind; }, 3000);   // fades out after 3 s
+}
+
+// ---------- the parcel label above the van ----------
+const labelCanvas = document.createElement('canvas');
+labelCanvas.width = 128; labelCanvas.height = 128;
+const labelTex = new THREE.CanvasTexture(labelCanvas);
+labelTex.colorSpace = THREE.SRGBColorSpace;
+const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, depthTest: false }));
+labelSprite.scale.set(1.3, 1.3, 1);
+labelSprite.position.set(0, 4.0, 0.8);
+labelSprite.renderOrder = 10;
+van.group.add(labelSprite);
+
+function setLabel(n) {
+  const g = labelCanvas.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = '#ff8a1f';
+  g.beginPath();
+  g.arc(64, 64, 58, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 6;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 60px Arial, Helvetica, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(n), 64, 68);
+  labelTex.needsUpdate = true;
+}
+
+// ---------- game state ----------
+const SPEED = 16;
+const ACCEL = 8;                  // gentle start
+const BRAKE = 14;                 // braking before every junction
+const LAST = 10;                  // parcels arr[1] .. arr[10]
+let i = 1;
+let parcel = arr[i];
+let comparisons = 0;
+let mistakes = 0;
+let delivered = 0;                // parcels built so far
+let phase = 'drive';              // drive | fork | dead | built | end
+let current = root;               // the junction the van is at or driving to
+let queued = null;                // a key pressed while the van was driving
+let target = null;                // where the van is driving: {x, z, cb}
+let waitTimer = 0;
+let vanSpeed = 0;
+let vanJump = true;               // the van was placed instantly (don't animate the wheels for it)
+let wiggleT = 0;                  // "no" wiggle after a wrong choice
+let indSide = null;               // which indicator blinks
+let indTimer = 0;
+let totalForks = 0;               // correct forks over all parcels
+let overviewOn = false;           // camera flying high above the whole tree
+let camReturn = 0;                // time left for the slow fly-back to the van
+let routeNodes = [];               // the junctions visited for this parcel
+let hlLines = [];                 // pseudocode lines highlighted for a moment after a turn
+let hlTimer = 0;
+let route = [];                   // forks taken for this parcel: {t: 'left'|'right'|'new', key}
+
+const vanPos = new THREE.Vector3(0, 0, 25);   // start of the first road
+let heading = 0;
+
+function angDiff(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function go(x, z, cb, ph) {
+  phase = ph;
+  target = { x, z, cb };
+}
+
+function startParcel() {
+  parcel = arr[i];
+  comparisons = 0;
+  queued = null;
+  current = root;
+  route = [];
+  routeNodes = [root];
+  hlTimer = 0;
+  setLabel(parcel);
+  vanPos.set(0, 0, 25);                      // back to the start of the first road
+  heading = 0;
+  vanSpeed = 0; vanJump = true; indSide = null;
+  van.group.position.copy(vanPos);
+  van.group.rotation.y = heading;
+  labelSprite.visible = true;
+  if (overviewOn) camReturn = 1.4;
+  else placeCamera(true, 0);
+  overviewOn = false;
+  const rv = views.get(root);
+  go(rv.x, rv.z, arriveAtFork, 'drive');
+}
+
+function arriveAtFork() {
+  phase = 'fork';
+  indSide = null;
+  hlTimer = 0;
+  if (queued) {
+    const q = queued;
+    queued = null;
+    choose(q);
+  }
+}
+
+function choose(dir) {
+  if (phase === 'drive') { queued = dir; return; }   // use it when the van reaches the fork
+  if (phase !== 'fork') return;
+  const key = current.key;
+  const goLeft = parcel < key;
+  const correct = goLeft ? 'left' : 'right';
+  const cv = views.get(current);
+  if (dir !== correct) {
+    mistakes++;
+    cv.shake = 0.7;
+    wiggleT = 0.7;
+    indSide = dir; indTimer = 1.2;
+    showMsg(goLeft
+      ? `${parcel} < ${key}, so go LEFT (smaller).`
+      : `${parcel} > ${key}, so go RIGHT (bigger).`, 'bad');
+    return;
+  }
+  comparisons++;
+  indSide = dir; indTimer = 999;
+  route.push({ t: dir, key });
+  hlLines = dir === 'left' ? [6] : [7, 8];      // node = node.left  /  else: node = node.right
+  hlTimer = 0.8;
+  showMsg(`${parcel} ${goLeft ? '<' : '>'} ${key}: ${dir}`, 'good');
+  const child = current[dir];
+  if (child) {
+    current = child;
+    routeNodes.push(child);
+    const nv = views.get(child);
+    go(nv.x, nv.z, arriveAtFork, 'drive');
+  } else {
+    // dead end: drive to the end of it (nose at the cones), then build the junction
+    const e = deadEnd(cv, dir);
+    const dx = e.x - cv.x, dz = e.z - cv.z;
+    const len = Math.hypot(dx, dz);
+    go(e.x - dx / len * 2.4, e.z - dz / len * 2.4, buildHere, 'dead');
+  }
+}
+
+function buildHere() {
+  const parent = current;
+  const side = parcel < parent.key ? 'left' : 'right';
+  const e = deadEnd(views.get(parent), side);
+  const node = insert(parcel);
+  const nv = createView(node, e.x, e.z);       // starts at the end of the dead-end road
+  startEntrance(nv, true);          // label flies in, disc pops up, sign drops in, confetti, roads roll out
+  slideHold = 1.0;                  // the others start sliding while the new sign bounces
+  indSide = null;
+  layout();                         // new targets: every junction slides to its place
+  route.push({ t: 'new', key: parcel });
+  routeNodes.push(node);
+  totalForks += comparisons;
+  hlTimer = 0;
+  current = node;
+  delivered++;
+  phase = 'built';
+  waitTimer = 1.5;
+}
+
+function finishGame() {
+  phase = 'end';
+  showMsg('All parcels delivered!', 'good', true);
+  const h = height(root);
+  const nodes = countNodes(root);
+  const best = Math.ceil(Math.log2(nodes + 1));
+  $('sHeight').textContent = h;
+  $('sAvg').textContent = (totalForks / Math.max(delivered, 1)).toFixed(1);
+  $('sMist').textContent = mistakes;
+  let html;
+  if (h <= best + 1) {
+    html = '<b>Your tree is bushy.</b><br>Its height is ' + h + ', close to the best possible height of ' + best +
+      ' for ' + nodes + ' junctions. Every parcel needs only a few forks to be found.';
+  } else if (h >= best + 4) {
+    html = '<b>Your tree is lopsided.</b><br>Its height is ' + h + ', but ' + best + ' would be the best possible. ' +
+      'When the parcels arrive sorted, every new number is bigger than all the earlier ones, so it goes right at every ' +
+      'fork and the tree becomes one long line. Searching it is as slow as walking along a list.';
+  } else {
+    html = '<b>Your tree is a bit uneven.</b><br>Its height is ' + h + ' and the best possible would be ' + best +
+      '. Some roads are longer than they need to be.';
+  }
+  $('insight').innerHTML = html;
+  $('endScreen').classList.add('show');
+}
+
+function newGame(mode) {
+  arr = makeArray(mode);
+  root = new Node(arr[0]);
+  for (const v of views.values()) {
+    treeGroup.remove(v.group, v.roads.left, v.roads.right, v.cones.left, v.cones.right);
+  }
+  views.clear();
+  redraw();                                   // only the root junction exists
+  startEntrance(views.get(root), false);
+  slideHold = 0;
+  vanSpeed = 0; vanJump = true; indSide = null;
+  treeGroup.visible = true;
+  i = 1; parcel = arr[1];
+  comparisons = 0; mistakes = 0; delivered = 0; totalForks = 0;
+  route = []; routeNodes = [root];
+  queued = null; target = null; current = root;
+  hlTimer = 0;
+  overviewOn = false; camReturn = 0;
+  vanPos.set(0, 0, 25);
+  heading = 0;
+  van.group.position.copy(vanPos);
+  van.group.rotation.y = 0;
+  labelSprite.visible = false;
+  placeCamera(true, 0);
+  $('startScreen').classList.remove('show');
+  $('endScreen').classList.remove('show');
+  clearTimeout(msgTimer);
+  msgEl.className = '';
+  phase = 'intro';                            // the root appears first, for 2 seconds
+  waitTimer = 2;
+  showMsg('arr[0] = ' + arr[0] + ' becomes the root', 'good');
+}
+$('btnRandom').addEventListener('click', () => newGame('random'));
+$('btnSorted').addEventListener('click', () => newGame('sorted'));
+$('btnAgainRandom').addEventListener('click', () => newGame('random'));
+$('btnAgainSorted').addEventListener('click', () => newGame('sorted'));
+
+function updateGame(dt) {
+  if (hlTimer > 0) hlTimer -= dt;
+  if (target) {
+    const dx = target.x - vanPos.x, dz = target.z - vanPos.z;
+    const dist = Math.hypot(dx, dz);
+    const wantSpeed = Math.min(SPEED, Math.sqrt(2 * BRAKE * dist));      // brakes before the junction
+    const maxChange = (wantSpeed > vanSpeed ? ACCEL : BRAKE * 1.6) * dt;
+    vanSpeed += clamp(wantSpeed - vanSpeed, -maxChange, maxChange);
+    if (dist > 0.05) vanSpeed = Math.max(vanSpeed, 1.2);
+    const step = vanSpeed * dt;
+    if (dist > 0.01) {
+      const want = Math.atan2(-dx, -dz);
+      heading += angDiff(heading, want) * (1 - Math.exp(-10 * dt));
+    }
+    if (dist <= step) {
+      vanPos.x = target.x; vanPos.z = target.z;
+      vanSpeed = 0;
+      const cb = target.cb;
+      target = null;
+      cb();
+    } else {
+      vanPos.x += dx / dist * step;
+      vanPos.z += dz / dist * step;
+    }
+  } else if (phase === 'built' || phase === 'overview') {
+    vanSpeed = 0;
+    // the van rides along while its new junction slides into place
+    const nv = views.get(current);
+    const k = 1 - Math.exp(-5 * dt);
+    vanPos.x += (nv.x - vanPos.x) * k;
+    vanPos.z += (nv.z - vanPos.z) * k;
+    waitTimer -= dt;
+    if (waitTimer <= 0) {
+      if (phase === 'built') {            // the camera flies up to show the whole tree for 2.4 s
+        phase = 'overview';
+        overviewOn = true;
+        waitTimer = 2.4;
+      } else if (i >= LAST) finishGame();
+      else { i++; startParcel(); }
+    }
+  } else if (phase === 'intro') {
+    waitTimer -= dt;
+    if (waitTimer <= 0) startParcel();
+  }
+
+  for (const v of views.values()) {              // the sign turns red and shakes after a wrong choice
+    const redNow = v.shake > 0;
+    if (redNow !== v.red) { v.red = redNow; setSignRed(v.sign, redNow); }
+    if (v.shake > 0) {
+      v.shake = Math.max(0, v.shake - dt);
+      const a = v.shake / 0.7;
+      v.sign.position.x = Math.sin(v.shake * 70) * 0.35 * a;
+      v.sign.rotation.z = Math.sin(v.shake * 60) * 0.08 * a;
+    } else {
+      v.sign.position.x = 0;
+      v.sign.rotation.z = 0;
+    }
+  }
+  van.group.position.copy(vanPos);
+  if (wiggleT > 0) wiggleT = Math.max(0, wiggleT - dt);
+  const wiggle = wiggleT > 0 ? Math.sin(wiggleT * 30) * 0.16 * (wiggleT / 0.7) : 0;   // the van says "no"
+  van.group.rotation.y = heading + wiggle;
+}
+
+// ---------- input ----------
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { choose('left'); e.preventDefault(); }
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') { choose('right'); e.preventDefault(); }
+});
+document.getElementById('btnL').addEventListener('click', e => { choose('left'); e.currentTarget.blur(); });
+document.getElementById('btnR').addEventListener('click', e => { choose('right'); e.currentTarget.blur(); });
+
+// ---------- HUD ----------
+function $(id) { return document.getElementById(id); }
+function setText(el, s) {
+  s = String(s);
+  if (el._t !== s) { el._t = s; el.textContent = s; }
+}
+function setHTML(el, s) {
+  if (el._h !== s) { el._h = s; el.innerHTML = s; }
+}
+function height(n) { return n === null ? 0 : 1 + Math.max(height(n.left), height(n.right)); }
+function countNodes(n) { return n === null ? 0 : 1 + countNodes(n.left) + countNodes(n.right); }
+
+function updateHUD() {
+  setText($('badge'), parcel);
+  setHTML($('badgeCap'), 'parcel <b>' + i + '</b> of ' + LAST + '<br>deliver number <b>' + parcel + '</b>');
+
+  let chips = '';
+  for (let j = 0; j < arr.length; j++) {
+    let cls = 'chip';
+    if (j === 0) cls += ' root';
+    else if (j <= delivered) cls += ' built';
+    else if (j === i) cls += ' cur';
+    chips += '<span class="' + cls + '">' + arr[j] + '</span> ';
+  }
+  setHTML($('chips'), chips);
+
+  let r = '';
+  for (const s of route) {
+    if (r) r += ' <span class="a">\u2192</span> ';
+    if (s.t === 'left') r += '<span class="l">&lt;' + s.key + '</span>';
+    else if (s.t === 'right') r += '<span class="r">&gt;' + s.key + '</span>';
+    else r += '<span class="n">new ' + s.key + '</span>';
+  }
+  setHTML($('route'), r || '<span class="a">-</span>');
+
+  const heading = phase === 'drive' || phase === 'fork';
+  setText($('vI'), i);
+  setText($('vParcel'), parcel);
+  setText($('vKey'), heading ? current.key : '-');
+  setText($('vLeft'), heading ? (current.left ? current.left.key : 'empty') : '-');
+  setText($('vRight'), heading ? (current.right ? current.right.key : 'empty') : '-');
+  setText($('vComp'), comparisons);
+
+  setText($('tDel'), delivered + ' / ' + LAST);
+  setText($('tNodes'), countNodes(root));
+  setText($('tHeight'), height(root));
+  setText($('tMist'), mistakes);
+}
+
+// ---------- pseudocode ----------
+const PSEUDO = [
+  'root = arr[0]',
+  'for i = 1 to n-1:',
+  '  parcel = arr[i]',
+  '  node = root',
+  '  while node is not empty:',
+  '    if parcel < node.key:',
+  '      node = node.left',
+  '    else:',
+  '      node = node.right',
+  '  build a junction for parcel here'
+];
+const pseudoEl = $('pseudo');
+const pseudoRows = PSEUDO.map(line => {
+  const d = document.createElement('div');
+  d.className = 'pl';
+  d.textContent = line;
+  pseudoEl.appendChild(d);
+  return d;
+});
+
+// which lines show what the game is doing right now
+function activeLines() {
+  if (phase === 'intro') return [0];                       // root = arr[0]
+  if (phase === 'overview') return [1];                    // for i = 1 to n-1:
+  if (hlTimer > 0) return hlLines;                         // right after turning left / right
+  if (phase === 'fork') return [5];                        // if parcel < node.key:
+  if (phase === 'drive') return current === root ? [3] : [4];   // node = root  /  while node is not empty:
+  if (phase === 'dead') return [4];                        // the child is empty, the loop ends
+  if (phase === 'built') return [9];                       // build a junction for parcel here
+  return [];
+}
+let lastPseudo = '';
+function updatePseudo() {
+  const lines = activeLines();
+  const sig = lines.join(',');
+  if (sig === lastPseudo) return;
+  lastPseudo = sig;
+  pseudoRows.forEach((d, k) => d.classList.toggle('on', lines.includes(k)));
+}
+
+// ---------- map ----------
+const mapCanvas = $('map');
+const mapCtx = mapCanvas.getContext('2d');
+function drawMap() {
+  const W = 268, H = 130, pad = 14;
+  const g = mapCtx;
+  g.clearRect(0, 0, W, H);
+  const vs = [...views.values()];
+  let minX = Infinity, maxX = -Infinity, minZ = 0;
+  for (const v of vs) {
+    minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minZ = Math.min(minZ, v.z);
+  }
+  const spanX = maxX - minX, spanZ = -minZ;
+  const cols = Math.max(spanX / 7 + 1, 1), rows = Math.max(spanZ / 16 + 1, 1);
+  const mx = x => spanX < 0.01 ? W / 2 : pad + (x - minX) / spanX * (W - 2 * pad);
+  const my = z => spanZ < 0.01 ? pad : pad + (-z) / spanZ * (H - 2 * pad);
+  const colGap = cols > 1 ? (W - 2 * pad) / (cols - 1) : 99;
+  const rowGap = rows > 1 ? (H - 2 * pad) / (rows - 1) : 99;
+  const rad = Math.max(5, Math.min(11, colGap * 0.45, rowGap * 0.42));
+
+  g.lineCap = 'round';
+  for (const v of vs) {                                   // lines to the children
+    for (const side of SIDES) {
+      const c = v.node[side];
+      if (!c) continue;
+      const cv = views.get(c);
+      g.strokeStyle = '#9aa3ad';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(mx(v.x), my(v.z)); g.lineTo(mx(cv.x), my(cv.z)); g.stroke();
+    }
+  }
+  g.strokeStyle = '#ff8a1f';                              // the route so far
+  g.lineWidth = 4;
+  for (let k = 1; k < routeNodes.length; k++) {
+    const a = views.get(routeNodes[k - 1]), b = views.get(routeNodes[k]);
+    if (!a || !b) continue;
+    g.beginPath(); g.moveTo(mx(a.x), my(a.z)); g.lineTo(mx(b.x), my(b.z)); g.stroke();
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold ' + (rad >= 9 ? 10 : 8) + 'px Arial, sans-serif';
+  for (const v of vs) {                                   // circles with the keys
+    const onRoute = routeNodes.includes(v.node);
+    g.beginPath();
+    g.arc(mx(v.x), my(v.z), rad, 0, Math.PI * 2);
+    g.fillStyle = onRoute ? '#ffe2c2' : '#ffffff';
+    g.fill();
+    g.lineWidth = onRoute ? 3 : 2;
+    g.strokeStyle = onRoute ? '#ff8a1f' : '#2c6e49';
+    g.stroke();
+    g.fillStyle = '#222';
+    g.fillText(String(v.node.key), mx(v.x), my(v.z) + 0.5);
+  }
+  const dx = Math.max(2, Math.min(W - 2, mx(vanPos.x)));  // the van
+  const dy = Math.max(2, Math.min(H - 2, my(Math.min(vanPos.z, 0))));
+  g.beginPath();
+  g.arc(dx, dy, 4.5, 0, Math.PI * 2);
+  g.fillStyle = '#e02020';
+  g.fill();
+  g.lineWidth = 1.5;
+  g.strokeStyle = '#fff';
+  g.stroke();
+}
+
+// ---------- animation ----------
+let time = 0;
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function easeOutBack(x) { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+function bounceOut(x) {
+  const n1 = 7.5625, d1 = 2.75;
+  if (x < 1 / d1) return n1 * x * x;
+  if (x < 2 / d1) { x -= 1.5 / d1; return n1 * x * x + 0.75; }
+  if (x < 2.5 / d1) { x -= 2.25 / d1; return n1 * x * x + 0.9375; }
+  x -= 2.625 / d1; return n1 * x * x + 0.984375;
+}
+
+// --- the van: wheels, steering, leaning, braking dip, bounce, indicators ---
+let speedPrev = 0, accelSmooth = 0, headingRate = 0, prevHeading = 0;
+let steer = 0, lean = 0, pitch = 0, bounce = 0;
+let lastX = 0, lastZ = 0;
+const INDICATOR_ON = new THREE.Color(0xffa11a), INDICATOR_OFF = new THREE.Color(0x6b4a12);
+
+function animateVan(dt) {
+  if (dt <= 0) return;
+  if (vanJump) {                                  // the van was moved instantly: don't count it as driving
+    lastX = vanPos.x; lastZ = vanPos.z; prevHeading = heading; speedPrev = 0;
+    accelSmooth = 0; headingRate = 0; vanJump = false;
+  }
+  const traveled = Math.hypot(vanPos.x - lastX, vanPos.z - lastZ);
+  lastX = vanPos.x; lastZ = vanPos.z;
+  for (const w of van.wheels) w.spin.rotation.x -= traveled / 0.45;       // wheels spin with the distance driven
+
+  const hr = angDiff(prevHeading, heading) / dt;
+  prevHeading = heading;
+  headingRate += (hr - headingRate) * (1 - Math.exp(-10 * dt));
+  const acc = (vanSpeed - speedPrev) / dt;
+  speedPrev = vanSpeed;
+  accelSmooth += (acc - accelSmooth) * (1 - Math.exp(-8 * dt));
+
+  const steerT = clamp(headingRate * 0.35, -0.5, 0.5);                      // front wheels steer
+  steer += (steerT - steer) * (1 - Math.exp(-12 * dt));
+  for (const w of van.wheels) if (w.front) w.pivot.rotation.y = steer;
+
+  const leanT = clamp(-headingRate * vanSpeed * 0.004, -0.09, 0.09);        // leans outwards in turns
+  lean += (leanT - lean) * (1 - Math.exp(-6 * dt));
+  const pitchT = clamp(accelSmooth * 0.0045, -0.06, 0.05);                  // nose dips when braking
+  pitch += (pitchT - pitch) * (1 - Math.exp(-6 * dt));
+  const bounceT = Math.sin(time * 13) * 0.03 * clamp(vanSpeed / 8, 0, 1);   // springs
+  bounce += (bounceT - bounce) * (1 - Math.exp(-20 * dt));
+  van.body.rotation.set(pitch, 0, lean);
+  van.body.position.y = bounce;
+
+  if (indSide) {                                                            // indicators on the chosen side
+    if (indTimer < 900) { indTimer -= dt; if (indTimer <= 0) indSide = null; }
+  }
+  const blink = indSide && Math.floor(time * 3) % 2 === 0;
+  for (const side of SIDES) {
+    const on = blink && indSide === side;
+    for (const m of van.indicators[side]) {
+      m.material.emissiveIntensity = on ? 3 : 0;
+      m.material.color.copy(on ? INDICATOR_ON : INDICATOR_OFF);
+    }
+  }
+}
+
+// --- exhaust puffs ---
+const puffs = [];
+for (let n = 0; n < 24; n++) {
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xa9a9a9, transparent: true, opacity: 0, depthWrite: false })
+  );
+  m.visible = false;
+  scene.add(m);
+  puffs.push({ mesh: m, age: 0, life: 0, vel: new THREE.Vector3() });
+}
+let exhaustAcc = 0;
+const tmpV = new THREE.Vector3();
+function spawnPuff() {
+  const p = puffs.find(q => q.life <= 0);
+  if (!p) return;
+  tmpV.set(0.55, 0.45, 2.5);
+  van.group.localToWorld(tmpV);
+  p.mesh.position.copy(tmpV);
+  const bx = Math.sin(heading), bz = Math.cos(heading);      // backwards
+  p.vel.set(bx * 1.2 + rnd(-0.2, 0.2), 0.9 + rnd(0, 0.4), bz * 1.2 + rnd(-0.2, 0.2));
+  p.age = 0; p.life = 0.6;
+  p.mesh.visible = true;
+}
+
+// --- yellow ring under the junction the van is driving to ---
+const ringGeo = new THREE.RingGeometry(2.9, 3.5, 48);
+ringGeo.rotateX(-Math.PI / 2);
+const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+  color: 0xffd21f, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+ring.visible = false;
+scene.add(ring);
+
+// --- confetti ---
+const confetti = [];
+{
+  const colors = [0xff4d4d, 0xffc400, 0x3ddc84, 0x3d8bff, 0xc45cff, 0xff8a1f];
+  const mats = colors.map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+  const geo = new THREE.PlaneGeometry(0.28, 0.16);
+  for (let n = 0; n < 90; n++) {
+    const m = new THREE.Mesh(geo, mats[n % mats.length]);
+    m.visible = false;
+    scene.add(m);
+    confetti.push({ mesh: m, life: 0, vel: new THREE.Vector3(), spin: new THREE.Vector3() });
+  }
+}
+function burstConfetti(x, y, z) {
+  let made = 0;
+  for (const c of confetti) {
+    if (c.life > 0) continue;
+    c.mesh.position.set(x + rnd(-1.5, 1.5), y, z + rnd(-0.3, 0.3));
+    c.vel.set(rnd(-6, 6), rnd(6, 13), rnd(-5, 5));
+    c.spin.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
+    c.life = rnd(1.2, 1.9);
+    c.mesh.scale.setScalar(1);
+    c.mesh.visible = true;
+    if (++made >= 60) break;
+  }
+}
+
+// --- the label flies from the van to the new sign ---
+let labelFlight = null;
+const flightFrom = new THREE.Vector3(), flightTo = new THREE.Vector3();
+function startLabelFlight(x, z) {
+  van.group.updateMatrixWorld(true);
+  labelSprite.getWorldPosition(flightFrom);
+  scene.attach(labelSprite);
+  flightTo.set(x, 4.6, z - 7);                 // where the sign will be
+  labelFlight = { t: 0 };
+}
+
+// --- a new junction: label arrives, disc pops up, sign drops in, confetti, dead-end roads roll out ---
+function startEntrance(v, withLabel) {
+  v.ent = { t: 0, fl: withLabel ? 0.6 : 0, burst: false };
+  v.disc.visible = false;
+  v.sign.visible = false;
+  v.roll = 0;
+  if (withLabel) startLabelFlight(v.x, v.z);
+}
+
+function updateEntrances(dt) {
+  for (const v of views.values()) {
+    const e = v.ent;
+    if (!e) continue;
+    e.t += dt;
+    const tt = e.t - e.fl;                                 // time since the disc started to pop
+    if (tt < 0) continue;
+    v.disc.visible = true;
+    const s = Math.max(0.001, easeOutBack(clamp(tt / 0.4, 0, 1)));
+    v.disc.scale.set(s, s, s);
+    const ts = tt - 0.25;
+    if (ts >= 0) {
+      v.sign.visible = true;
+      const p = clamp(ts / 0.7, 0, 1);
+      v.sign.position.y = 14 * (1 - bounceOut(p));
+      if (p >= 0.364 && !e.burst) {                        // the sign lands
+        e.burst = true;
+        burstConfetti(v.x, 5.0, v.z - 7);
+      }
+    }
+    const tr = clamp((tt - 0.7) / 0.6, 0, 1);
+    v.roll = 1 - Math.pow(1 - tr, 3);
+    if (tt >= 1.4) {
+      v.disc.scale.set(1, 1, 1);
+      v.sign.position.y = 0;
+      v.sign.visible = true;
+      v.roll = 1;
+      v.ent = null;
+    }
+  }
+}
+
+function updateEffects(dt) {
+  time += dt;
+
+  // exhaust
+  if (phase !== 'start' && phase !== 'end') {
+    exhaustAcc += dt * (3 + vanSpeed * 0.9);
+    van.group.updateMatrixWorld(true);
+    while (exhaustAcc >= 1) { exhaustAcc -= 1; spawnPuff(); }
+  }
+  for (const p of puffs) {
+    if (p.life <= 0) continue;
+    p.age += dt;
+    if (p.age >= p.life) { p.life = 0; p.mesh.visible = false; continue; }
+    const u = p.age / p.life;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.mesh.scale.setScalar(0.3 + 1.0 * u);            // grows ...
+    p.mesh.material.opacity = 0.5 * (1 - u);          // ... and fades within 0.6 s
+  }
+
+  // pulsing ring under the next junction
+  if (phase === 'drive' && views.get(current)) {
+    const v = views.get(current);
+    ring.visible = true;
+    ring.position.set(v.x, 0.13, v.z);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 7);
+    ring.scale.setScalar(1 + 0.12 * pulse);
+    ring.material.opacity = 0.45 + 0.45 * pulse;
+  } else {
+    ring.visible = false;
+  }
+
+  // confetti
+  for (const c of confetti) {
+    if (c.life <= 0) continue;
+    c.life -= dt;
+    if (c.life <= 0) { c.mesh.visible = false; continue; }
+    c.vel.y -= 14 * dt;
+    c.mesh.position.addScaledVector(c.vel, dt);
+    if (c.mesh.position.y < 0.15) { c.mesh.position.y = 0.15; c.vel.set(0, 0, 0); c.spin.multiplyScalar(0.2); }
+    c.mesh.rotation.x += c.spin.x * dt;
+    c.mesh.rotation.y += c.spin.y * dt;
+    c.mesh.rotation.z += c.spin.z * dt;
+    if (c.life < 0.3) c.mesh.scale.setScalar(Math.max(0.01, c.life / 0.3));
+  }
+
+  // parcel label flying in an arc
+  if (labelFlight) {
+    labelFlight.t += dt;
+    const p = Math.min(1, labelFlight.t / 0.6);
+    const e = p * p * (3 - 2 * p);
+    labelSprite.position.lerpVectors(flightFrom, flightTo, e);
+    labelSprite.position.y += Math.sin(Math.PI * p) * 5;
+    labelSprite.scale.setScalar(1.3 * (1 + 0.6 * e));
+    if (p >= 1) {
+      van.group.add(labelSprite);
+      labelSprite.position.set(0, 4.0, 0.8);
+      labelSprite.scale.set(1.3, 1.3, 1);
+      labelSprite.visible = false;
+      labelFlight = null;
+    }
+  }
+}
+
+function animateWorld(dt) {
+  const k = 1 - Math.exp(-4 * dt);
+  for (const tr of trees) {
+    const u = tr.userData;
+    u.vis += (u.target - u.vis) * k;
+    tr.visible = u.vis > 0.02;
+    tr.scale.setScalar(u.s * Math.max(u.vis, 0.001));
+    tr.rotation.z = Math.sin(time * 1.4 + u.phase) * 0.05;
+    tr.rotation.x = Math.cos(time * 1.1 + u.phase) * 0.03;
+  }
+  cloudGroup.visible = !overviewOn;
+  for (const c of clouds) {
+    c.position.x += c.userData.speed * dt;
+    if (c.position.x > 340) c.position.x = -340;
+  }
+}
+
+// ---------- camera and main loop ----------
+const camTarget = new THREE.Vector3();
+const lookTarget = new THREE.Vector3();
+// camera position that shows the whole tree from above
+function overviewTargets() {
+  let minX = 0, maxX = 0, minZ = 0;
+  for (const v of views.values()) {
+    minX = Math.min(minX, v.tx); maxX = Math.max(maxX, v.tx); minZ = Math.min(minZ, v.tz - 17);
+  }
+  minX -= 8; maxX += 8;
+  const maxZ = 12;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const w = maxX - minX, d = maxZ - minZ;
+  const h = Math.max(40, d * 0.8, w * 1.1 / (1.27 * camera.aspect));
+  camTarget.set(cx, h, cz + h * 0.45);
+  lookTarget.set(cx, 0, cz);
+}
+
+function placeCamera(snap, dt) {
+  if (overviewOn) {
+    overviewTargets();
+  } else {
+    camTarget.set(vanPos.x, vanPos.y + 7, vanPos.z + 11);    // 11 behind, 7 above
+    lookTarget.set(vanPos.x, 1.5, vanPos.z - 10);            // looking ahead of the van
+  }
+  const fogNear = overviewOn ? 700 : 70, fogFar = overviewOn ? 1500 : 230;
+  if (snap) {
+    camera.position.copy(camTarget);
+    camera.userData.look = lookTarget.clone();
+    scene.fog.near = fogNear; scene.fog.far = fogFar;
+  } else {
+    let rate = 8;
+    if (overviewOn) rate = 3;
+    else if (camReturn > 0) { rate = 3; camReturn -= dt; }
+    const k = 1 - Math.exp(-rate * dt);
+    camera.position.lerp(camTarget, k);
+    camera.userData.look.lerp(lookTarget, k);
+    scene.fog.near += (fogNear - scene.fog.near) * k;
+    scene.fog.far += (fogFar - scene.fog.far) * k;
+  }
+  camera.lookAt(camera.userData.look);
+}
+
+van.group.position.copy(vanPos);
+placeCamera(true, 0);
+phase = 'start';                  // the start screen is showing
+treeGroup.visible = false;
+labelSprite.visible = false;
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  updateViews(dt);
+  updateGame(dt);
+  animateVan(dt);
+  updateEntrances(dt);
+  updateEffects(dt);
+  animateWorld(dt);
+  updateHUD();
+  updatePseudo();
+  drawMap();
+  placeCamera(false, dt);
+  sun.position.set(vanPos.x + 30, 50, vanPos.z + 20);
+  sun.target.position.set(vanPos.x, 0, vanPos.z - 5);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// test hook
+window.__test = {
+  get parcel() { return parcel; },
+  get nodeKey() { return current ? current.key : null; },
+  get phase() { return phase; },
+  get delivered() { return delivered; }
+};
+</script>
+</body>
+</html>
