@@ -67,7 +67,10 @@ export function startGame(theme) {
     (function walk(n, d) { if (!n) return; walk(n.left, d + 1); n.depth = d; out.push(n); walk(n.right, d + 1); })(root, 0);
     return out;
   }
-  const height = (n = root) => (n ? 1 + Math.max(height(n.left), height(n.right)) : 0);
+  // height = hops (edges) from the root down to the deepest node: one node has height 0, an empty tree -1
+  const height = (n = root) => (n ? 1 + Math.max(height(n.left), height(n.right)) : -1);
+  // the lowest height any tree with n nodes can have: a full tree of height h holds up to 2^(h+1) - 1 nodes
+  const minHeight = (n) => Math.ceil(Math.log2(n + 1)) - 1;
   // In-order layout: junctions appear sorted from left to right when seen from above.
   function layout() {
     const list = inOrder(), rootIdx = list.indexOf(root);
@@ -495,16 +498,17 @@ export function startGame(theme) {
 
   function endGame() {
     state = 'end'; lines = [];
-    const h = height(), n = inOrder().length, best = Math.ceil(Math.log2(n + 1));
+    const h = height(), n = inOrder().length, best = minHeight(n);
     $('s-height').textContent = h;
-    $('s-avg').textContent = (totalComparisons / PARCELS).toFixed(1);
+    $('s-min').textContent = best;
+    $('s-minf').textContent = `⌈log₂(${n} + 1)⌉ − 1`;
     $('s-err').textContent = mistakes;
     const J = W.junction + 's';
     $('s-insight').innerHTML = h >= best + 4
-      ? `This tree is <b>lopsided</b>: height ${h} for ${n} ${J}. ${mode === 'sorted' ? 'The array was already sorted, so every parcel was bigger than every ' + W.junction + ' and went right at every fork. The tree became one long line: ' : 'Many parcels went the same way, so '}the deepest parcel needed ${h - 1} forks instead of about ${best - 1}.`
+      ? `This tree is <b>lopsided</b>: height ${h}, but ${n} ${J} could fit in a tree of height ${best}. ${mode === 'sorted' ? 'The array was already sorted, so every parcel was bigger than every ' + W.junction + ' and went right at every fork. The tree became one long line, so ' : 'Many parcels went the same way, so '}the deepest parcel needed ${h} forks instead of ${best}.`
       : h <= best + 1
-      ? `This tree is <b>bushy</b>: height ${h} for ${n} ${J}, close to the best possible ${best}. The parcels spread out to both sides, so every parcel needs only a few forks. Now try parcels in order!`
-      : `This tree is <b>a bit uneven</b>: height ${h} for ${n} ${J}, where the best possible is ${best}. Some parcels piled up on one side. Now try parcels in order to see the worst case!`;
+      ? `This tree is <b>bushy</b>: height ${h}, close to the minimum of ${best} for ${n} ${J}. The parcels spread out to both sides, so every parcel needs only a few forks. Now try parcels in order!`
+      : `This tree is <b>a bit uneven</b>: height ${h}, where the minimum for ${n} ${J} is ${best}. Some parcels piled up on one side. Now try parcels in order to see the worst case!`;
     $('endScreen').classList.remove('hidden');
   }
 
@@ -528,6 +532,7 @@ export function startGame(theme) {
     $('v-done').textContent = `${delivered} / ${PARCELS}`;
     $('v-nodes').textContent = root ? inOrder().length : 0;
     $('v-height').textContent = height();
+    $('v-min').textContent = root ? minHeight(inOrder().length) : '-';
     $('v-err').textContent = mistakes;
     $('route').innerHTML = route.map(r => r.side === 'new' ? `<span class="new">new ${r.key}</span>`
       : `<span class="${r.side[0]}">${r.side === 'left' ? '&lt;' : '&gt;'}${r.key}</span>`).join(' → ') || '…';
@@ -618,5 +623,5 @@ export function startGame(theme) {
   });
 
   window.__game = { get state() { return state; }, get parcel() { return parcel; }, get cur() { return cur; }, choose, newGame,
-    get mistakes() { return mistakes; }, get delivered() { return delivered; }, get arr() { return arr; }, height, inOrder: () => inOrder().map(n => n.key) };
+    get mistakes() { return mistakes; }, get delivered() { return delivered; }, get arr() { return arr; }, height, minHeight: () => minHeight(inOrder().length), inOrder: () => inOrder().map(n => n.key) };
 }

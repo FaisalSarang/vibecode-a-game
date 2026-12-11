@@ -97,7 +97,7 @@
     <h2>All parcels delivered!</h2>
     <div class="stats">
       <div class="stat"><b id="sHeight">0</b><span>tree height</span></div>
-      <div class="stat"><b id="sAvg">0</b><span>average forks per parcel</span></div>
+      <div class="stat"><b id="sMin">0</b><span>minimum height<br><code id="sMinF"></code></span></div>
       <div class="stat"><b id="sMist">0</b><span>mistakes</span></div>
     </div>
     <div id="insight"></div>
@@ -128,6 +128,7 @@
   <div class="row"><span>parcels delivered</span><b id="tDel"></b></div>
   <div class="row"><span>junctions (nodes)</span><b id="tNodes"></b></div>
   <div class="row"><span>height</span><b id="tHeight"></b></div>
+  <div class="row"><span>minimum height</span><b id="tMin"></b></div>
   <div class="row"><span>mistakes</span><b id="tMist"></b></div>
   <h4>PSEUDOCODE</h4>
   <div id="pseudo"></div>
@@ -856,20 +857,21 @@ function finishGame() {
   showMsg('All parcels delivered!', 'good', true);
   const h = height(root);
   const nodes = countNodes(root);
-  const best = Math.ceil(Math.log2(nodes + 1));
+  const best = minHeight(nodes);
   $('sHeight').textContent = h;
-  $('sAvg').textContent = (totalForks / Math.max(delivered, 1)).toFixed(1);
+  $('sMin').textContent = best;
+  $('sMinF').textContent = 'ceil(log2(' + nodes + ' + 1)) - 1';
   $('sMist').textContent = mistakes;
   let html;
   if (h <= best + 1) {
-    html = '<b>Your tree is bushy.</b><br>Its height is ' + h + ', close to the best possible height of ' + best +
+    html = '<b>Your tree is bushy.</b><br>Its height is ' + h + ', close to the minimum height of ' + best +
       ' for ' + nodes + ' junctions. Every parcel needs only a few forks to be found.';
   } else if (h >= best + 4) {
-    html = '<b>Your tree is lopsided.</b><br>Its height is ' + h + ', but ' + best + ' would be the best possible. ' +
+    html = '<b>Your tree is lopsided.</b><br>Its height is ' + h + ', but the minimum for ' + nodes + ' junctions is ' + best + '. ' +
       'When the parcels arrive sorted, every new number is bigger than all the earlier ones, so it goes right at every ' +
       'fork and the tree becomes one long line. Searching it is as slow as walking along a list.';
   } else {
-    html = '<b>Your tree is a bit uneven.</b><br>Its height is ' + h + ' and the best possible would be ' + best +
+    html = '<b>Your tree is a bit uneven.</b><br>Its height is ' + h + ' and the minimum would be ' + best +
       '. Some roads are longer than they need to be.';
   }
   $('insight').innerHTML = html;
@@ -995,7 +997,8 @@ function setText(el, s) {
 function setHTML(el, s) {
   if (el._h !== s) { el._h = s; el.innerHTML = s; }
 }
-function height(n) { return n === null ? 0 : 1 + Math.max(height(n.left), height(n.right)); }
+function height(n) { return n === null ? -1 : 1 + Math.max(height(n.left), height(n.right)); }   // hops from the root
+function minHeight(nodes) { return Math.ceil(Math.log2(nodes + 1)) - 1; }
 function countNodes(n) { return n === null ? 0 : 1 + countNodes(n.left) + countNodes(n.right); }
 
 function updateHUD() {
@@ -1032,6 +1035,7 @@ function updateHUD() {
   setText($('tDel'), delivered + ' / ' + LAST);
   setText($('tNodes'), countNodes(root));
   setText($('tHeight'), height(root));
+  setText($('tMin'), minHeight(countNodes(root)));
   setText($('tMist'), mistakes);
 }
 

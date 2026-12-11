@@ -62,6 +62,7 @@
   .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:14px 0; }
   .stats div { background:#f2f5f9; border-radius:10px; padding:10px; text-align:center; }
   .stats b { display:block; font-size:26px; }
+  .stats small { display:block; font-size:12px; opacity:.7; font-family:ui-monospace, Consolas, monospace; }
   .insight { background:#fff6db; border-radius:10px; padding:10px 12px; }
 </style>
 </head>
@@ -88,7 +89,8 @@
   <table>
     <tr><td>parcels delivered</td><td id="v-done"></td></tr>
     <tr><td id="w-nodes">junctions (nodes)</td><td id="v-nodes"></td></tr>
-    <tr><td>height</td><td id="v-height"></td></tr>
+    <tr><td>height (hops from root)</td><td id="v-height"></td></tr>
+    <tr><td>minimum height</td><td id="v-min"></td></tr>
     <tr><td>mistakes</td><td id="v-err"></td></tr>
   </table>
   <h4>PSEUDOCODE</h4>
@@ -124,8 +126,8 @@
   <div class="card">
     <h1>All parcels delivered!</h1>
     <div class="stats">
-      <div><b id="s-height"></b>tree height</div>
-      <div><b id="s-avg"></b>avg forks per parcel</div>
+      <div><b id="s-height"></b>tree height<small>hops from the root</small></div>
+      <div><b id="s-min"></b>minimum height<small id="s-minf"></small></div>
       <div><b id="s-err"></b>mistakes</div>
     </div>
     <p class="insight" id="s-insight"></p>

@@ -78,6 +78,7 @@
   <div class="row"><span>parcels delivered</span><b id="tDel"></b></div>
   <div class="row"><span>junctions (nodes)</span><b id="tNodes"></b></div>
   <div class="row"><span>height</span><b id="tHeight"></b></div>
+  <div class="row"><span>minimum height</span><b id="tMin"></b></div>
   <div class="row"><span>mistakes</span><b id="tMist"></b></div>
   <h4>PSEUDOCODE</h4>
   <div id="pseudo"></div>
@@ -715,7 +716,8 @@ function setText(el, s) {
 function setHTML(el, s) {
   if (el._h !== s) { el._h = s; el.innerHTML = s; }
 }
-function height(n) { return n === null ? 0 : 1 + Math.max(height(n.left), height(n.right)); }
+function height(n) { return n === null ? -1 : 1 + Math.max(height(n.left), height(n.right)); }   // hops from the root
+function minHeight(nodes) { return Math.ceil(Math.log2(nodes + 1)) - 1; }
 function countNodes(n) { return n === null ? 0 : 1 + countNodes(n.left) + countNodes(n.right); }
 
 function updateHUD() {
@@ -752,6 +754,7 @@ function updateHUD() {
   setText($('tDel'), delivered + ' / ' + LAST);
   setText($('tNodes'), countNodes(root));
   setText($('tHeight'), height(root));
+  setText($('tMin'), minHeight(countNodes(root)));
   setText($('tMist'), mistakes);
 }
 

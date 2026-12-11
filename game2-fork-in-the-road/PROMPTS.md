@@ -142,8 +142,10 @@ Top right, a white card 300 px wide in a monospace font:
 - VARIABLES: i, parcel = arr[i], node.key, node.left, node.right and
   comparisons. node.left and node.right show the child's key or "empty".
   Show "-" for the node values while the van is not heading to a junction.
-- THE TREE: parcels delivered (like 3 / 10), junctions (nodes), height and
-  mistakes. One junction has height 1.
+- THE TREE: parcels delivered (like 3 / 10), junctions (nodes), height,
+  minimum height and mistakes. Height counts the hops from the root to the
+  deepest junction, so one junction has height 0. Minimum height is
+  ceil(log2(nodes + 1)) - 1: the lowest any tree with that many nodes has.
 - Leave room under THE TREE for more sections.
 Update every value the moment it changes.
 Move the messages to just below the top-left card.
@@ -154,6 +156,7 @@ Reply with the complete updated file.
 - The whole array is visible, and the chip colours move along as you play
 - node.key, node.left and node.right change at every junction
 - The height goes up when a parcel is built deeper than ever before
+- One junction shows height 0; three junctions in a line show height 2, minimum 1
 
 ---
 
@@ -209,8 +212,8 @@ Overview: after every new junction, the camera flies smoothly up and back
 to show the whole tree for 2.4 seconds, with "for i = 1 to n-1:"
 highlighted. Then the next parcel starts.
 End screen after the 10th parcel: "All parcels delivered!", three big
-numbers (tree height, average forks per parcel, mistakes) and an insight,
-where best = ceil(log2(nodes + 1)):
+numbers: tree height, minimum height best = ceil(log2(nodes + 1)) - 1 (show
+this formula under it) and mistakes. Then an insight:
 - height <= best + 1: the tree is "bushy"
 - height >= best + 4: "lopsided"; explain that sorted input sends every
   parcel right, so the tree becomes one long line
