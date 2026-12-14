@@ -18,6 +18,7 @@ Every game is a single self-contained HTML file that works offline: download it 
 ```
 index.html                    landing page: choose a game
 Vibecode-a-Game.pptx          workshop slides (agenda, prompts, checks, showcase)
+PRESENTER-SCRIPT.md           what to say on each slide (also in the speaker notes)
 game1-bubble-sort/
   index.html                  the finished 2D game
   PROMPTS.md                  the 7 follow-along prompts students type
