@@ -19,6 +19,7 @@ Every game is a single self-contained HTML file that works offline: download it 
 index.html                    landing page: choose a game
 Vibecode-a-Game.pptx          workshop slides (agenda, prompts, checks, showcase)
 PRESENTER-SCRIPT.md           what to say on each slide (also in the speaker notes)
+YOUR-OWN-GAME.md              group game topics, the recipe and example prompts
 game1-bubble-sort/
   index.html                  the finished 2D game
   PROMPTS.md                  the 7 follow-along prompts students type
@@ -39,9 +40,14 @@ demo-comparison/              opening demo: one robot made three ways
 | Time | Part |
 |---|---|
 | 0:00 | Why specific prompts beat vague ones |
-| 0:15 | Game 1: build Bubble Swap with 7 prompts, checking after each one |
-| 1:00 | Game 2: build Fork in the Road with 7 prompts |
-| 2:00 | Showcase: teams demo their customized versions |
+| 0:10 | Game 1: everyone builds Bubble Swap with 7 prompts, checking after each one |
+| 0:45 | Your 2D game: groups of 3 build a new game on another sorting algorithm |
+| 1:15 | Game 2: everyone builds Fork in the Road with 7 prompts |
+| 1:55 | Your 3D game: groups turn Fork in the Road into a tree or graph algorithm game |
+| 2:30 | Showcase: each group plays its two games (3 minutes per group) |
+
+The topic lists (12 per game, from the CS 5800 syllabus), the seven-prompt recipe
+and two example prompts are in [YOUR-OWN-GAME.md](YOUR-OWN-GAME.md).
 
 The pattern for every prompt: say exactly what to build, say what must stay the same
 ("keep all the game logic exactly as it is"), and check the result before moving on.
