@@ -23,29 +23,22 @@ Discuss: what do you actually do in it? Is it the same as your neighbour's? Woul
 ## Prompt 1: the world and the van
 
 ```
-Make a 3D browser game in a single HTML file using Three.js 0.170.0,
-loaded with an import map (no other libraries, images or fonts):
-  "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
-  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+Make a 3D browser game in a single HTML file using Three.js loaded from
+a CDN. No other libraries, images or fonts.
 
-The world, on a canvas that fills the window and resizes with it:
-- Sky colour #bfe3ff, fog from 70 to 230, a green ground plane #7cb860,
-  a hemisphere light and a sun light that casts soft shadows.
-- A road 3.4 wide: grey #4a4f57 with white edge lines and a dashed yellow
-  centre line, drawn on a canvas texture.
-- The road runs 25 units straight ahead (towards -z) to a junction: a flat
-  grey disc with radius 2.6 at (0, 0, 0).
-- A green highway sign on one pole, 7 units past the junction: a 4.6 x 2.6
-  board, 4.6 above the ground, showing "50" in big white text with
-  "◀ smaller" and "bigger ▶" in small text underneath.
+The world fills the window and resizes with it: a light blue sky, a
+little fog in the distance, green grass, and soft sunlight with shadows.
 
-The van: a red and cream delivery van built from RoundedBoxGeometry pieces
-(chassis, cab, cargo box), with 4 black wheels with silver rims, headlights,
-red tail lights and a few cardboard parcels on a roof rack.
+A grey road with white edge lines and a dashed yellow centre line runs
+straight ahead to a junction: a round, flat grey area. Just past the
+junction stands a green highway sign on a pole showing "50" in big
+white text, with "◀ smaller" and "bigger ▶" in small text underneath.
 
-The camera follows 11 behind and 7 above the van, turning with it and
-looking ahead. The van starts at the beginning of the road, drives to the
-junction at 16 units per second and stops on the disc.
+The van: a red and cream delivery van with rounded edges, black wheels,
+headlights, red tail lights and a few cardboard parcels on the roof.
+
+The camera follows behind and above the van, turning with it. The van
+drives up the road to the junction and stops in the middle of it.
 ```
 
 **Check**
@@ -68,15 +61,13 @@ Data:
 - insert(key): start at the root and go left if key < node.key, otherwise
   right, until that child is null. Put a new Node there.
 
-Layout, redone after every change:
-- List the nodes in-order (left subtree, node, right subtree).
-- The node at in-order position k gets x = (k - position of root) * 7
-  and z = -depth * 16. The root has depth 0.
+Layout, redone after every change: smaller keys are always further left
+(place the nodes left to right in in-order), and each level of the tree
+is one step further down the road. The root stays where it is.
 
-Draw every node as a junction disc with its own sign showing its key.
-Draw a road from each node to each of its children. Where a child is null,
-draw a short dead-end road (3.5 sideways, 10 forward) ending in 3 cones.
-The first road still leads to the root, and the van drives to it.
+Draw every node as a junction with its own sign showing its key, and a
+road from each node to each of its children. Where a child is null,
+draw a short dead-end road that ends in traffic cones.
 
 For testing, put insert and a redraw function on window, so typing
 insert(30); redraw() in the console adds junction 30 on the left.
@@ -95,8 +86,8 @@ Reply with the complete updated file.
 ```
 Now the player delivers the parcels. Keep everything from before.
 
-- i starts at 1. parcel = arr[i] is shown on a small label (about 1.3 wide)
-  just above the van's roof, so it never covers a sign.
+- i starts at 1. parcel = arr[i] is shown on a small label just above
+  the van's roof, small enough that it never covers a sign.
 - The van drives to the root and stops. The player picks an exit with
   ← or A (left) and → or D (right), or with two big buttons at the bottom:
   "← Left: smaller" in blue and "Right: bigger →" in red.
@@ -108,10 +99,10 @@ Now the player delivers the parcels. Keep everything from before.
 - If that child is null, the van drives to the end of the dead-end road and
   a junction for parcel is built right there with insert. The layout is
   redone and every junction slides smoothly to its new place.
-- 1.5 s later the next parcel starts: i + 1, comparisons = 0, and the van
+- A moment later the next parcel starts: i + 1, comparisons = 0, and the van
   goes back to the start of the first road.
 - A key pressed while the van is driving is used when it reaches the fork.
-- Messages appear at the top centre and fade out after 3 seconds.
+- Messages appear at the top centre and fade out after a few seconds.
 - After the 10th parcel, stop and show "All parcels delivered!".
 - Remove the window test functions from the previous step.
 Reply with the complete updated file.
@@ -138,7 +129,7 @@ Top left, a white rounded card with:
 - "Your route": the forks taken so far, like <50 → >25 → new 41, with left
   turns in blue, right turns in red and the new junction in green.
 
-Top right, a white card 300 px wide in a monospace font:
+Top right, a white card in a code-style (monospace) font:
 - VARIABLES: i, parcel = arr[i], node.key, node.left, node.right and
   comparisons. node.left and node.right show the child's key or "empty".
   Show "-" for the node values while the van is not heading to a junction.
@@ -183,8 +174,8 @@ Highlight in orange what the game is doing (a wrong choice doesn't change it):
 - stopped at a junction: "if parcel < node.key:"
 - just turned left: "node = node.left"; right: "else:" and "node = node.right"
 - building the new junction: "build a junction for parcel here"
-MAP: a 2D drawing of the tree on a canvas 268 x 130: circles with the keys,
-lines to the children, the route so far in orange and the van as a red dot.
+MAP: a small 2D drawing of the tree: circles with the keys, lines to the
+children, the route so far in orange and the van as a red dot.
 Reply with the complete updated file.
 ```
 
@@ -203,13 +194,12 @@ Add a start screen, an overview and an end screen. Keep everything else.
 Start screen, a card over the dimmed game: the title "Fork in the Road",
 the rules in three lines, and two buttons:
 - "Random parcels": the array from before.
-- "Parcels in order": a sorted array, the first number from 8 to 13 and
-  each next number 4 to 8 bigger.
-When a game starts, the root for arr[0] appears first for 2 seconds, with
+- "Parcels in order": 11 different numbers sorted from small to big.
+When a game starts, the root for arr[0] appears first for a moment, with
 the message "arr[0] = 50 becomes the root" and "root = arr[0]" highlighted.
 
 Overview: after every new junction, the camera flies smoothly up and back
-to show the whole tree for 2.4 seconds, with "for i = 1 to n-1:"
+to show the whole tree for a couple of seconds, with "for i = 1 to n-1:"
 highlighted. Then the next parcel starts.
 End screen after the 10th parcel: "All parcels delivered!", three big
 numbers: tree height, minimum height best = ceil(log2(nodes + 1)) - 1 (show
@@ -240,18 +230,19 @@ The van:
 - The body leans a little in turns, dips its nose when braking and bounces
   slightly on its springs while driving.
 - Orange indicator lights blink on the side the player chose.
-- Small grey exhaust puffs that grow and fade within 0.6 s.
+- Small grey exhaust puffs that grow and fade quickly.
 
 The junctions:
 - A yellow ring pulses under the junction the van is driving to.
-- Wrong choice: the sign turns red for 0.7 s and shakes, and the van
+- Wrong choice: the sign flashes red and shakes, and the van
   wiggles left and right like it is saying "no".
 - New junction: the parcel label flies in an arc from the van to where the
   sign will be, then the disc pops up with a small overshoot, the sign drops
   in from above and bounces, confetti bursts and the dead-end roads roll out.
 
-The world: add low-poly trees in the fields, at least 70 units away from the
-roads, that sway gently, and a few white clouds that drift by.
+The world: add low-poly trees in the fields that sway gently, far
+enough from the roads that they never block the view, and a few
+white clouds that drift by.
 Reply with the complete updated file.
 ```
 
@@ -263,7 +254,7 @@ Reply with the complete updated file.
 
 ---
 
-## After the build: customization demo (instructor) and ideas (students)
+## Restyle demo (instructor)
 
 The instructor demos three restyled versions (Sky Courier, Neon Night,
 Toy Railway, in `variants/index.html`). They have the same logic as your
@@ -273,7 +264,7 @@ game and only look different. This is the kind of prompt behind them:
 Keep all the game logic exactly as it is: the tree, the forks, the
 comparisons, the panel, the pseudocode and the map.
 Change only the look, into "Sky Courier":
-- The van becomes a small propeller plane flying 2.6 units above the
+- The van becomes a small propeller plane flying just above the
   route. Its propeller spins faster at higher speed, it banks strongly
   into turns, and white contrail puffs stream from both wingtips.
 - Every junction is a floating grass island with a rocky underside.
@@ -287,13 +278,8 @@ Change only the look, into "Sky Courier":
 Reply with the complete updated file.
 ```
 
-Ideas to prompt for your own version:
+## After the build: your own game
 
-- **Vehicle:** a plane flying between floating islands, a boat on canals, a train on tracks, a rocket between planets
-- **Look:** night mode with headlights, snow, desert, neon city, low-poly toy town
-- **Camera:** a cockpit view, a drone view, a slow-motion replay of the whole route
-- **Feedback:** sounds with Web Audio, a horn on a wrong turn, fireworks at the end
-- **Game rules:** a timer, a score for fewer mistakes, more parcels, duplicate numbers
-- **Learning:** a "search" mode that only finds a number, a delete mode, showing the in-order walk at the end
-
-Use the same pattern as Game 1: say what to change, say "keep all the game logic exactly as it is", and check one full game after every prompt.
+In groups of 3, turn this game into a new one about a tree, heap or graph
+algorithm. The topics, the recipe and a binary search starter prompt are in
+[YOUR-OWN-GAME.md](../YOUR-OWN-GAME.md).

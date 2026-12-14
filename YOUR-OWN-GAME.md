@@ -50,7 +50,7 @@ camera and the HUD, and replace the data and the rules.
 
 Both guided games follow the same seven steps. Copy the structure:
 
-1. **Board:** draw the data with exact sizes, colours and layout.
+1. **Board:** what the data looks like and where it goes, in plain words.
 2. **State:** name the variables exactly as in the pseudocode.
 3. **Rules:** the player's move, the right answer as a condition, and what
    happens after a right and after a wrong answer.
@@ -67,13 +67,13 @@ template from PROMPTS.md when something breaks.
 
 ```
 The player is insertion sort. i starts at 1, key = arr[i] floats
-40 px above its slot, and j starts at i - 1.
+above its slot, and j starts at i - 1.
 Add two buttons: "Shift" (keyboard S) and "Insert" (keyboard I).
 The correct answer is Shift if j >= 0 and arr[j] > key,
 otherwise Insert.
-- Right Shift: arr[j+1] = arr[j]. Slide that bar one place right
-  in 0.3 s, then j = j - 1.
-- Right Insert: drop key into index j + 1 (0.3 s). Then i = i + 1,
+- Right Shift: arr[j+1] = arr[j]. Slide that bar one place right,
+  then j = j - 1.
+- Right Insert: drop key into index j + 1. Then i = i + 1,
   j = i - 1 and lift the next key. When i = n, the game ends.
 - Wrong answer: do NOT change the array. Shake the key and show
   a red message, like "5 > 3, so shift 5 right."
@@ -87,8 +87,8 @@ Turn this game into binary search. Keep the world, the van, the
 camera, the HUD style and the animations. Remove the tree, the
 junctions and the fork rules.
 - arr: 15 sorted different numbers from 1 to 99, shown as 15
-  numbered gates in a row along one straight road, 6 units apart,
-  smallest on the left.
+  numbered gates in a row along one straight road, smallest on
+  the left.
 - target is one of them, shown on the label above the van.
 - lo = 0, hi = 14, mid = floor((lo + hi) / 2). The van drives to
   gate mid and stops.

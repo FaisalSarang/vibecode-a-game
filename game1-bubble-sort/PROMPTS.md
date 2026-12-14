@@ -24,20 +24,15 @@ Discuss: what did you get? Is it a game? Is it the same as your neighbour's? Can
 ```
 Create a single HTML file with no external libraries, images or fonts.
 
-Page: dark background #1b1f2a, white text, the title "Bubble Swap" centred
-at the top, and below it a canvas that is 1000 x 560 pixels with background
-#242a38 and rounded corners, centred on the page.
+A dark page with the title "Bubble Swap" at the top and a game board
+below it. On the left two-thirds of the board, draw 7 vertical bars
+standing on a floor line. The bars hold the numbers 1 to 7 in a random
+order, stored in an array called arr. A taller bar means a bigger
+number, so 7 is the tallest. Give each number its own bright colour,
+print the number inside its bar, and print the index (0 to 6) under
+each bar.
 
-On the left part of the canvas (x from 40 to 620) draw 7 vertical bars
-standing on a grey floor line at y = 390, with a 12 px gap between bars
-(so each bar is about 72 px wide). The bars hold the numbers 1 to 7 in a
-random order, stored in an array called arr. A bar's height shows its
-value: value 1 is 40 px tall and value 7 is 300 px tall, evenly in between.
-Give each value its own bright colour. Print the value in bold dark text near
-the bottom inside each bar, and print the index (0 to 6) in small grey text
-under each bar.
-
-Leave the right part of the canvas (x from 650) empty for now.
+Keep the right third of the board empty for now.
 ```
 
 **Check**
@@ -50,16 +45,15 @@ Leave the right part of the canvas (x from 650) empty for now.
 ## Prompt 2: the pointer
 
 ```
-Next to arr, add the rest of the bubble sort state as JavaScript variables:
-n = 7, i = 0 (the current pass), j = 0 (the pointer) and swapped = false.
+Add the rest of the bubble sort state as variables: n = 7, i = 0 (the
+current pass), j = 0 (the pointer) and swapped = false.
 
-Draw the pointer under the bars: a white upward triangle (about 22 px wide)
-with its tip 30 px below the floor, placed under the gap between bar j and
-bar j+1. Below the index numbers, show the labels "j = 0" under bar j and
-"j+1 = 1" under bar j+1 (the numbers follow the real value of j).
+Draw a white triangle pointer under the gap between bar j and bar j+1,
+with the labels "j = 0" and "j+1 = 1" under those two bars. The pointer
+and the numbers in the labels follow the real value of j.
 
-Highlight the two bars being compared (bars j and j+1): lift them up by
-10 px and give them a white outline. Draw all the other bars at 55% opacity.
+Make the two bars being compared stand out: lift them up a little and
+outline them in white. Fade all the other bars.
 
 Reply with the complete updated file.
 ```
@@ -73,23 +67,22 @@ Reply with the complete updated file.
 ## Prompt 3: the rules
 
 ```
-Add two buttons under the canvas: "Swap" (orange, keyboard shortcut S)
-and "Don't swap" (green, keyboard shortcut D).
+Add two buttons under the board: "Swap" (orange, key S) and
+"Don't swap" (green, key D).
 
-When the player presses one, bubble sort decides if they were right:
-the correct answer is Swap if arr[j] > arr[j+1], otherwise Don't swap.
+The correct answer is Swap if arr[j] > arr[j+1], otherwise Don't swap.
 
-- Right answer: if it was a swap, swap the two values in arr straight away
-  and set swapped = true. Then move the pointer one step right (j = j + 1).
-  For now, when the pointer reaches the last pair (j = n-2), keep it there:
+- Right answer: if it was a swap, swap the two values in arr and set
+  swapped = true. Then move the pointer one step right (j = j + 1).
+  For now, when the pointer reaches the last pair, keep it there:
   passes come in the next prompt.
-- Wrong answer: do NOT change the array. Shake both bars for half a second
-  and show a red message above the bars explaining the rule, for example
-  "4 > 2, so bubble sort swaps them." or "2 < 4, already in order. Don't swap."
+- Wrong answer: do NOT change the array. Shake both bars and show a
+  red message that explains the rule, like "4 > 2, so bubble sort
+  swaps them." or "2 < 4, already in order. Don't swap."
   The message disappears after the next right answer.
 
-When two bars swap, they slide smoothly from their old places to their new
-places (about 0.3 s) instead of jumping.
+When two bars swap, they slide smoothly into their new places instead
+of jumping.
 
 Reply with the complete updated file.
 ```
@@ -134,15 +127,15 @@ Reply with the complete updated file.
 ## Prompt 5: the variables panel
 
 ```
-In the right part of the canvas (x from 650 to 980), draw a darker panel
-with rounded corners and two sections, using a monospace font:
+On the right third of the board, add a panel in a code-style
+(monospace) font with two sections:
 
 VARIABLES: arr, n, i (pass), j (pointer), arr[j], arr[j+1] and swapped.
 COUNTERS: comparisons (+1 for every right answer), swaps, and mistakes.
 
-A wrong answer only adds 1 to mistakes. Every value must update the moment
-it changes. When swapped is true, show it in orange. When the game is over,
-show "-" for i, j, arr[j] and arr[j+1].
+A wrong answer only adds 1 to mistakes. Every value updates the moment
+it changes. When swapped is true, show it in orange. When the game is
+over, show "-" for i, j, arr[j] and arr[j+1].
 Leave room at the bottom of the panel for one more section.
 
 Reply with the complete updated file.
@@ -207,21 +200,11 @@ You now have the full game. Try to get 3 stars!
 
 ---
 
-## After the build: customization demo (instructor) and ideas (students)
+## After the build: your own game
 
-The instructor demos three restyled versions (Ocean, Retro arcade, Card table).
-They have the same logic as your game and only look different.
-
-Ideas to prompt for your own version. Always start with
-"Keep all the game logic exactly as it is" and be specific about what to change:
-
-- **Theme:** underwater bubbles, space planets, candy jars, a library shelf of books
-- **Shapes:** bubbles sized by value, stacks of blocks, playing cards, animals by size
-- **Swap animation:** orbit, jump in an arc, flip, squash and stretch
-- **Pointer:** a fish, a robot hand, poker chips, a magnifying glass
-- **Feedback:** sounds (Web Audio, no files), screen shake, particles, confetti
-- **Game rules:** a timer, a score with combos, levels with more bars, a "speed run" mode
-- **Learning:** a "show me" button that plays one correct step, a step counter vs. the worst case n(n-1)/2
+In groups of 3, build a new game about another sorting algorithm.
+The topics, the seven-prompt recipe and an example are in
+[YOUR-OWN-GAME.md](../YOUR-OWN-GAME.md).
 
 ---
 ## When something breaks: the bug-report prompt

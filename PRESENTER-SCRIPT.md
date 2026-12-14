@@ -73,11 +73,15 @@ makes for you. Close that file; we won't build on it.
 So what does specific look like? On the left are things people usually
 write. On the right are lines from today's real prompts.
 
-"Draw some bars" becomes: seven bars on a floor line at y = 390, value 1 is
-40 pixels tall and value 7 is 300. "Check if the move is right" becomes the
-exact rule: Swap if arr[j] is greater than arr[j+1], otherwise Don't swap.
+"Draw some bars" becomes: seven bars holding the numbers 1 to 7 in a random
+order, where a taller bar means a bigger number. "Check if the move is
+right" becomes the exact rule: Swap if arr[j] is greater than arr[j+1],
+otherwise Don't swap.
 
-Every specific line removes a guess. Fewer guesses means fewer surprises.
+Notice what's not there: no pixel sizes, no coordinates, no colour codes.
+Specific doesn't mean technical. It means you say the things you actually
+care about: the names, the rules, what the player sees and what happens
+after a right or a wrong move. Every specific line removes a guess. Fewer guesses means fewer surprises.
 Keep this slide in mind, because in an hour you'll write prompts like these
 for your own game.
 
@@ -113,11 +117,12 @@ every step. step3.html is the game after prompt 3, and so on.
 
 **Do:** Read the amber parts aloud, then start the timer.
 
-Prompt 1 draws the board. Look at the amber text: a single HTML file, a
-canvas 1000 by 560, seven bars, a floor at y = 390, heights from 40 to 300.
-Each of those is a decision the AI would otherwise make for you.
+Prompt 1 draws the board. Look at the amber text: a single HTML file,
+seven bars, the numbers 1 to 7 in an array called arr, taller means bigger.
+Each of those is a decision the AI would otherwise make for you, and none
+of them needs a pixel or a coordinate.
 
-Notice the last line: leave the right side empty. We're saving room for the
+Notice the last line: keep the right third empty. We're saving room for the
 panel later. Saying what not to do is part of being specific.
 
 *(after 4 minutes)* Check: seven coloured bars, numbers inside, indexes
@@ -252,9 +257,10 @@ tree height and the live pseudocode.
 
 ## 20. Game 2, Prompt 1: the world and the van (1:19, ~6 min)
 
-This is the hardest prompt of the day: a 3D scene from nothing. Look at
-how much we pin down: the Three.js version, the colours, the road width,
-the junction at the origin, and the direction "forward" is minus z.
+This is the hardest prompt of the day: a 3D scene from nothing. We
+describe it the way you'd describe it to a friend: a light blue sky, a grey
+road with a dashed yellow line, a junction, a green sign showing 50, and a
+red and cream van. The AI handles the 3D maths.
 
 If you get a blank page, it's almost always a JavaScript error, often the
 import map. Press F12 and read the console.
@@ -265,9 +271,9 @@ van that drives up to the "50" sign and stops.
 ## 21. Prompt 2: the tree on the road (1:25, ~4 min)
 
 Now the highway becomes a binary search tree. The data comes first: an
-array, a Node class and the insert function. Then the layout rule: x comes
-from the in-order position, z from the depth. That's why the tree always
-looks sorted from above.
+array, a Node class and the insert function. Then the layout rule in plain
+words: smaller keys always further left, each level one step further down
+the road. That's why the tree always looks sorted from above.
 
 *(after 4 minutes)* In the console, type insert with a number smaller than
 the root, then redraw. A junction should appear on the left.
